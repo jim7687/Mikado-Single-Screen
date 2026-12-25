@@ -13,7 +13,8 @@ your own it does nothing. The installer does the work: you choose your game file
 
 ## Install
 
-1. Unzip the project into a normal folder, such as `C:\Games\Mikado`. Not OneDrive, not Program Files.
+1. Download [Mikado-Single-Screen.zip](https://github.com/jim7687/Mikado-Single-Screen/releases/latest) and unzip it
+   into a normal folder, such as `C:\Games\Mikado`. Not OneDrive, not Program Files.
 2. Put the game file in a folder of its own. **Leave the v1.2.0 update out**: the single screen only knows the game as it
    was released. With the update in the folder the game runs too, but shows both screens.
 3. Close your browser, games and other big programs. With little free memory the build can take well over an hour.

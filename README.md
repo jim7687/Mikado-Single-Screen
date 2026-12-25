@@ -28,6 +28,22 @@ For Linux, Steam Deck, or a version played through to an ending, have a look at
 
 *Português: a [página do Mikado original](docs/upstream/README.mikado.pt-BR.md). O instalador também está em português.*
 
+## Install
+
+### [⬇ Download Mikado Single Screen](https://github.com/jim7687/Mikado-Single-Screen/releases/latest/download/Mikado-Single-Screen.zip)
+
+1. **Unzip it** into a normal folder, such as `C:\Games\Mikado`. Not OneDrive, not Program Files.
+2. **Open `SMTIV_PC.exe`.** If Windows says it doesn't know the program: **More info**, then **Run anyway**.
+3. **Press Choose the ROM...** and pick your own game file. Keep it in a folder without the v1.2.0 update.
+4. **Press Install** and leave it to work. It gets the tools it needs and builds the game on your PC. That takes 20 to 40
+   minutes, only the first time, and longer if the PC is short of memory.
+5. **Press PLAY.** From then on, open `SMTIV_PC.exe` and press PLAY.
+
+You need Windows 10 or 11 (64-bit), a graphics card with Vulkan, 8 GB of memory, about 12 GB of free space, internet the
+first time, and **your own decrypted copy of *Shin Megami Tensei IV* (USA)**, as a `.3ds` or `.cci` file.
+
+Stuck, or curious about the options and controls? [SETUP.md](SETUP.md) goes through it step by step.
+
 ## What the single screen does
 
 - **One page instead of two screens.** Exploring, dialogue, battles, shops, quests, the Cathedral of Shadows, skills,
@@ -62,21 +78,6 @@ For Linux, Steam Deck, or a version played through to an ending, have a look at
 | **Enhancements** | Macca, EXP and App Point multipliers, Easy Recruit, alignment and others, all off at first |
 
 The [original's page](docs/upstream/README.mikado.md) explains each of these in detail.
-
-## Install
-
-You need Windows 10 or 11 (64-bit), a graphics card with Vulkan, 8 GB of memory, about 12 GB of free space, internet the
-first time, and **your own decrypted copy of *Shin Megami Tensei IV* (USA)**, as a `.3ds` or `.cci` file.
-
-1. Download this project (**Code**, then **Download ZIP**) and unzip it into a normal folder, such as
-   `C:\Games\Mikado`.
-2. Put your game file in a folder of its own, without the v1.2.0 update.
-3. Open `SMTIV_PC.exe`, choose your game file and press **Install**. It gets the tools it needs and builds the game. That
-   takes 20 to 40 minutes, longer if the PC is short of memory.
-4. Press **PLAY**.
-
-[SETUP.md](SETUP.md) goes through this step by step, with the install options, the controls and how to work on the
-project.
 
 ## What is in here, and what isn't
 
