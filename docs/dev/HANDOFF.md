@@ -22,6 +22,9 @@
   `<translation>\port\stand_ins.txt` (each translated texture and the game's own it is in place of; a font's sheets all
   go by its first), and `hud::stands_for` gives the layouts the game's own. So the layout files name the English game's
   textures only, for any translation. A translation prepared before there was such a list is prepared anew on PLAY.
+- **Narrower than 16:9**: the pieces are sized by the screen's height, so two that only just fit side by side in 16:9 lay
+  over each other at the 3DS's 5:3 (the quest log and the tavern's quest board). The word `narrow` in
+  `config\hud_layouts.txt` shrinks a piece there by as much as the screen is narrower. 31 screens were looked at in 5:3.
 - **60 FPS**: the single screen's pieces are cut from the real pictures and stay for the ones in between. Filmed without
   a window, picture by picture, walking, in a battle, on Mido's page and choosing a place: steady, and the pages change as
   at 30. 120 is untested.

@@ -3118,6 +3118,8 @@ const HUD_LAYOUTS: &str = "\
 #       under      shows only what is drawn before the split of an `over` line, `over` only what is
 #                  drawn from it on; `fit` too cuts it down to what is drawn in its part, wherever
 #                  the game puts it there, kept in its place by its own corner
+#       narrow     shrinks with a top screen narrower than 16:9, so that pieces side by side there
+#                  stay side by side
 #       rows       a choice to make, wherever in its part the game puts it: a bar for each row from the
 #                  screen's side on, which fades out past the words, the chosen one's darker; with
 #                  `plate` dark ones, its words light, or with `clear` white as the game's own
@@ -3354,8 +3356,8 @@ equip   0 221 320 19           0 0    4 221      0.7    clear
 quest   scene 0 0.8 0
 quest   hints 955D7158A86EF9A9
 quest   frame  0 0 400 81      0 0    0 0        1      wide
-quest   frame  6 82 390 158    1 0    -5 85      0.55
-quest   0 0 320 221            0 0    5 85       0.61   clear
+quest   frame  6 82 390 158    1 0    -5 85      0.55   narrow
+quest   0 0 320 221            0 0    5 85       0.61   clear narrow
 quest   0 221 320 19           1 0    -2 221     0.8    clear
 # the Cathedral of Shadows: its menu or a list at the left, its room moved over so that Mido stands
 # clear of it, and what he says at the bottom right

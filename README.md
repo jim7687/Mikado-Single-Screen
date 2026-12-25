@@ -58,9 +58,8 @@ Stuck, or curious about the options and controls? [SETUP.md](SETUP.md) goes thro
 - It starts in **16:9 at the game's own 30 frames a second**. The launcher has the other settings.
 
 > [!NOTE]
-> **The single screen works best in 16:9**, which is how it starts. At the 3DS's own screen shape there is less room, and
-> some menus overlap: in the quest log, for example, the list covers part of the text. If you see that, set **Top screen
-> shape** to 16:9 in the launcher's **Graphics** tab.
+> **The single screen works best in 16:9**, which is how it starts and what its menus were laid out for. The 3DS's own
+> screen shape works too, with less room. **Top screen shape** in the launcher's **Graphics** tab switches between them.
 
 > [!NOTE]
 > The single screen is made for the game as it was released, **without the v1.2.0 update**. If the update is in your

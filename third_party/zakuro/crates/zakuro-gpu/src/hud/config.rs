@@ -160,6 +160,7 @@ impl HudLayouts {
                         wide: words.contains(&"wide"),
                         band: words.contains(&"band"),
                         rows: words.contains(&"rows"),
+                        narrow: words.contains(&"narrow"),
                         soft: 0.0,
                     });
                 }

@@ -225,6 +225,9 @@ pub struct HudPiece {
     /// long as the longest words, and none with none there. with a plate too,
     /// the bars are dark ones, rather than the panel's white.
     pub rows: bool,
+    /// [MIKADO] HUD: smaller on a top screen narrower than 16:9, by as much
+    /// as that is narrower, so that it stays beside the piece it is beside.
+    pub narrow: bool,
     /// [MIKADO] HUD: a bar, which fades out over so many of the console's
     /// pixels at its right end, or with less than none at its left one.
     pub soft: f32,
@@ -570,9 +573,10 @@ pub fn piece_places(top: Viewport, top_w: f32, pieces: &[HudPiece]) -> Vec<(View
                 };
                 return (viewport, part);
             }
-            let (w, h) = (width * piece.scale * k, height * piece.scale * k);
+            let fit = if piece.narrow { (top.width / (top.height * 16.0 / 9.0)).min(1.0) } else { 1.0 };
+            let (w, h) = (width * piece.scale * fit * k, height * piece.scale * fit * k);
             let viewport = Viewport {
-                x: top.x + piece.align[0] * (top.width - w) + piece.offset[0] * k,
+                x: top.x + piece.align[0] * (top.width - w) + piece.offset[0] * fit * k,
                 y: top.y + piece.align[1] * (top.height - h) + piece.offset[1] * k,
                 width: w,
                 height: h,
@@ -1483,6 +1487,25 @@ mod tests {
         assert_eq!(bounds(places[1].0), (1920.0 - 900.0, 0.0, 900.0, 540.0));
         let foot = HudPiece { source: PieceSource::Frame, src: [100.0, 216.0, 60.0, 24.0], scale: 1.0, band: true, ..HudPiece::default() };
         assert_eq!(bounds(piece_places(wide, 240.0 * 16.0 / 9.0, &[foot])[0].0), (0.0, 972.0, 1920.0, 108.0), "stretched across it all");
+    }
+
+    /// [MIKADO] HUD: two pieces side by side on a 16:9 top screen are so on
+    /// the console's own too, and no different on a wider one.
+    #[test]
+    fn narrow_pieces_stay_side_by_side_on_a_narrower_screen() {
+        let list = HudPiece { src: [0.0, 0.0, 320.0, 221.0], offset: [5.0, 85.0], scale: 0.61, narrow: true, ..HudPiece::default() };
+        let card = HudPiece { source: PieceSource::Frame, src: [6.0, 82.0, 390.0, 158.0], align: [1.0, 0.0], offset: [-5.0, 85.0], scale: 0.55, narrow: true, ..HudPiece::default() };
+        let placed = |width: f32, pieces: [HudPiece; 2]| {
+            let places = piece_places(Viewport { x: 0.0, y: 0.0, width, height: 1080.0 }, TOP_WIDTH, &pieces);
+            [places[0].0, places[1].0]
+        };
+        let fixed = [HudPiece { narrow: false, ..list }, HudPiece { narrow: false, ..card }];
+        let over = |[list, card]: [Viewport; 2]| list.x + list.width - card.x;
+        assert!(over(placed(1800.0, fixed)) > 0.0, "they lay over each other");
+        assert!(over(placed(1800.0, [list, card])) < 0.0);
+        for width in [1920.0, 2520.0] {
+            assert_eq!(placed(width, [list, card]).map(bounds), placed(width, fixed).map(bounds));
+        }
     }
 
     /// [MIKADO] HUD: a battle's commands opening: the party's panel stays as
