@@ -1,0 +1,16 @@
+# sdds4, recompiled by 3dsrecomp port
+
+[package]
+name = "mikado"  # [MIKADO] was "smt4"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+log = "0.4"
+zakuro = { path = "third_party/zakuro/crates/zakuro" }  # [MIKADO] vendored fork, see docs/UPSTREAM.md
+
+# a project of its own, whatever directory it sits in
+[workspace]
+# [MIKADO] T001: Zakuro is a workspace of its own
+exclude = ["third_party"]

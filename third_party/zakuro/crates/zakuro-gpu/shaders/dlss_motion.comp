@@ -1,0 +1,30 @@
+#version 450
+
+// [MIKADO] T121: the motion the velocity pass drew in the buffer's pixels,
+// turned upright as upright.comp turns the picture, shrunk as the display
+// transfer shrank it, and scaled to the picture before the one shown (half
+// the frame's motion with a picture in between, a quarter with three).
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 0, binding = 0, rg16f) uniform readonly image2D velocity;
+layout(set = 0, binding = 1, rg16f) uniform writeonly image2D motion;
+
+layout(push_constant) uniform Screen {
+    // the upright picture's width and height
+    ivec2 size;
+    // the buffer's texels to a screen texel along each axis
+    ivec2 factor;
+    float scale;
+} screen;
+
+void main() {
+    ivec2 at = ivec2(gl_GlobalInvocationID.xy);
+    if (at.x >= screen.size.x || at.y >= screen.size.y) {
+        return;
+    }
+    ivec2 texel = ivec2(screen.size.y - 1 - at.y, screen.size.x - 1 - at.x) * screen.factor;
+    vec2 moved = imageLoad(velocity, texel).xy;
+    // a column of the buffer runs back up the screen, a row back across it
+    vec2 upright = vec2(-moved.y / float(screen.factor.y), -moved.x / float(screen.factor.x)) * screen.scale;
+    imageStore(motion, at, vec4(upright, 0.0, 0.0));
+}

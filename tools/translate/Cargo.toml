@@ -1,0 +1,21 @@
+[package]
+name = "smt4-translate"
+version = "0.1.0"
+edition = "2021"
+description = "Fits a fan translation of Shin Megami Tensei IV to the port: its textures redrawn over the HD pack"
+license = "MIT"
+publish = false
+
+[dependencies]
+# the same RomFS reader, texture decoder and texture hash Zakuro runs the game with
+zakuro-fs = { path = "../../third_party/zakuro/crates/zakuro-fs" }
+zakuro-gpu = { path = "../../third_party/zakuro/crates/zakuro-gpu", default-features = false }
+png = "0.18"
+image = { version = "0.25", default-features = false, features = ["png"] }
+rayon = "1"
+
+[profile.release]
+debug = false
+
+# a project of its own, separate from the game's
+[workspace]

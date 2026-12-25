@@ -1,0 +1,420 @@
+# [MIKADO] HUD: the single-screen layouts, a line each:
+#   <kind> <x> <y> <width> <height> <across> <down> <move-x> <move-y> <scale> [words]
+#     a piece of the bottom screen (x y width height, in its 320x240 pixels, measured on F12
+#     captures) put on the top screen: across/down 0 = left/top, 0.5 = centre, 1 = right/bottom,
+#     then moved by move-x/move-y top-screen pixels, at scale times its size. the words after it:
+#       clear      shows the game's panels as see-through as the game draws them, with no shadow
+#                  of its own
+#       plate      puts a dark plate under it, its edges feathered, so what it shows reads over a
+#                  bright scene once its backdrop is left out
+#       under      shows only what is drawn before the split of an `over` line, `over` only what is
+#                  drawn from it on; `fit` too cuts it down to what is drawn in its part, wherever
+#                  the game puts it there, kept in its place by its own corner
+#       rows       a choice to make, wherever in its part the game puts it: a bar for each row from the
+#                  screen's side on, which fades out past the words, the chosen one's darker; with
+#                  `plate` dark ones, its words light, or with `clear` white as the game's own
+#   <kind> split   both screens side by side, each whole
+#   <kind> hide    nothing of the bottom screen
+#   <kind> solid   its pieces as the game draws them, backdrop and all; without this
+#                  they float over the top screen, the backdrops below left out
+#   <kind> key <RRGGBB> [<top> <bottom>]  a flat colour of the game's panels left out of its
+#                  floating pieces, in the rows from top to bottom only if they are given
+#   <kind> over <top> <bottom>  splits its bottom screen at a menu the game draws over its own
+#                  pictures, which starts with a plain bar as wide as the screen in the rows from top
+#                  to bottom; `over list` at the first row of a list of places instead
+#   <kind> backdrop <texture>...  more textures left out while the kind's pieces float: the
+#                  panels its menu is drawn on, which over the scene only box it in; - stands for
+#                  the draws with no texture, fill for the plain areas all across the screen a
+#                  picture starts with
+#   <kind> hints <texture>  the row of buttons along the bottom, drawn from the texture, as plain
+#                  hints: their boxes left out, the empty ones too, their labels light, or as dark
+#                  as the game's own where they lie on its message window
+#   <kind> lift <texture>...  the near-black text drawn from these textures (the game's font)
+#                  turns light while its pieces float, readable over a dark scene with the grey
+#                  backdrop it was drawn for left out; coloured text stays as it is
+#   <kind> scene <shift> <bright> <blur> [<shade> <reach>] [painted <texture> [<sides>]]
+#                  the top screen laid out anew as well: its scene (the room, the shop) goes all
+#                  over the window, <shift> pixels further to the right, <bright> times as bright,
+#                  blurred by <blur> pixels, its left edge darker by <shade> as far as <reach>; and
+#                  what the game draws over the scene only shows where these pieces put it. a scene
+#                  painted flat (a shop) ends at the speech bubble, at a message or at the first
+#                  draw from the texture given; one built in 3D goes on for <sides> pixels past the
+#                  sides of the screen. where a scene ends, it is mirrored
+#   <kind> top|frame|art|text|speech|message <x> <y> <width> <height> ... <scale> [words]
+#                  a piece of the top screen (of its 400x240 pixels): all over its scene (top); on a
+#                  page with a demon's art its sheet and bands (frame), the art, what else is on it
+#                  (text); a speech bubble and what comes after it (speech); the window along the
+#                  foot the game asks and tells things in (message), which goes there without a
+#                  line of its own. `wide` puts it right where the top screen has it, stretched with
+#                  it, `band` the same but all across the window
+#   speech <texture>  the game's speech bubble
+#   backdrop <texture>  a texture of the bottom screen's backdrops (F12 writes each
+#                  picture's draws and textures to config\hud_captures)
+# a kind with no line shows the whole bottom screen in a corner, as F7 / L3 does. The kinds, which
+# config\hud_modes.txt tells apart: map maploading bigmap menu apps skills status quest equip
+# cathedral demon fusing shop place talk explain battle opening action target parley effects results
+# levelup levelask levelchoice points raised newskill whisper title intro load sound naming engage
+# other
+# the bottom screen's cloudy backdrop, on the field, in menus and on the title screen (its texture
+# holds the grey stripes too; the other textures the F12 captures draw are fonts, sprite sheets and
+# portraits, none of them a backdrop)
+backdrop 6C4E5237A71752C1
+# its speech bubble
+speech DD2EB446ED1BD22F
+# the map: all of it, its zoom buttons at the right left out, bottom left (its part is the
+# settings' Minimap one)
+map     3 16 292 206    0 1     6 -6     0.5
+# its panel's dark overlay (darkening the map's edges), its frame and the name's band left out:
+# draws with no texture
+map     backdrop -
+# asked for with F7 or L3: the same, big in the middle
+bigmap  3 16 292 206    0.5 0.5 0 0     1 plate
+bigmap  backdrop -
+# the field before its minimap is drawn (about a second after a battle or a load): nothing,
+# rather than an empty grey square
+maploading hide
+# Burroughs and other big menus: big in the middle, under the Macca box
+menu    0 0 320 240     0.5 0   0 22     0.88
+menu    hints 955D7158A86EF9A9
+# the Burroughs App list as the menu, its grey panel kept: the names of apps not bought are grey
+apps    0 0 320 240     0.5 0   0 22     0.88
+apps    solid
+# a screen no rule tells apart: the same, a little smaller, on a dark plate so its lists and text
+# read over the scene with its backdrop left out
+other   0 0 320 240     0.5 0   0 22     0.8    plate
+other   hints 955D7158A86EF9A9
+# a battle, kept low and small so the demons stay in view: the party down the middle of the left
+# edge (clear of the game's skill banner and enemy names) all through it, each one's HP panel with
+# its portrait beside it. the game draws its menus over the portraits, from a grey bar the commands
+# lie on (left out, the buttons floating by themselves; only its rows: the description box's stripes
+# have the same grey), so the party is what is drawn under that and the menus what is drawn over it
+action  3   2 76 37      0 0     4 52    0.9    under
+action  82  2 76 37      0 0     4 86    0.9    under
+action  161 2 76 37      0 0     4 120   0.9    under
+action  240 2 76 37      0 0     4 154   0.9    under
+action  3   39 77 92     0 0     74 52   0.362  under
+action  82  39 77 92     0 0     74 86   0.362  under
+action  161 39 77 92     0 0     74 120  0.362  under
+action  240 39 77 92     0 0     74 154  0.362  under
+action  key BDBEBD 148 188
+action  over 148 188
+# the commands coming up at the bottom right, the skill list over them (next to whoever acts, which
+# the fitted piece follows)
+opening 3   2 76 37      0 0     4 52    0.9    under
+opening 82  2 76 37      0 0     4 86    0.9    under
+opening 161 2 76 37      0 0     4 120   0.9    under
+opening 240 2 76 37      0 0     4 154   0.9    under
+opening 3   39 77 92     0 0     74 52   0.362  under
+opening 82  39 77 92     0 0     74 86   0.362  under
+opening 161 39 77 92     0 0     74 120  0.362  under
+opening 240 39 77 92     0 0     74 154  0.362  under
+opening 0 133 320 55    1 1     -4 -4    0.45   over
+opening 0 39 320 92     1 1     -4 -33   0.8    over fit
+opening key BDBEBD 148 188
+opening over 148 188
+# and there: what the highlighted command or skill does along the bottom, and what else the buttons
+# do, at the bottom left
+battle  3   2 76 37      0 0     4 52    0.9    under
+battle  82  2 76 37      0 0     4 86    0.9    under
+battle  161 2 76 37      0 0     4 120   0.9    under
+battle  240 2 76 37      0 0     4 154   0.9    under
+battle  3   39 77 92     0 0     74 52   0.362  under
+battle  82  39 77 92     0 0     74 86   0.362  under
+battle  161 39 77 92     0 0     74 120  0.362  under
+battle  240 39 77 92     0 0     74 154  0.362  under
+battle  0 133 320 55    1 1     -4 -4    0.45   over
+battle  0 39 320 92     1 1     -4 -33   0.8    over fit
+battle  4 189 312 33    1 1     -152 -4  0.5
+battle  53 221 54 19    0 1     4 -4     0.7
+battle  160 221 53 19   0 1     44 -4    0.7
+battle  hints 955D7158A86EF9A9
+battle  key BDBEBD 148 188
+battle  over 148 188
+# the target choice: the top screen shows the target, its line and name, so only the skill's bar on
+# top and, where it was, what it does
+target  3   2 76 37      0 0     4 52    0.9    under
+target  82  2 76 37      0 0     4 86    0.9    under
+target  161 2 76 37      0 0     4 120   0.9    under
+target  240 2 76 37      0 0     4 154   0.9    under
+target  3   39 77 92     0 0     74 52   0.362  under
+target  82  39 77 92     0 0     74 86   0.362  under
+target  161 39 77 92     0 0     74 120  0.362  under
+target  240 39 77 92     0 0     74 154  0.362  under
+target  30 29 260 20    0.5 0   0 4      0.94   over
+target  4 189 312 33    1 1     -152 -4  0.5
+target  key BDBEBD 148 188
+target  over 148 188
+# a demon talked over, or anything said in a battle: the party up out of the speech bubble's way, and
+# what to answer above it at the right, a bar for each as on the field
+parley  3 2 76 37              0 0    4 24       0.9    under
+parley  82 2 76 37             0 0    4 58       0.9    under
+parley  161 2 76 37            0 0    4 92       0.9    under
+parley  240 2 76 37            0 0    4 126      0.9    under
+parley  3 39 77 92             0 0    74 24      0.362  under
+parley  82 39 77 92            0 0    74 58      0.362  under
+parley  161 39 77 92           0 0    74 92      0.362  under
+parley  240 39 77 92           0 0    74 126     0.362  under
+parley  over 45 163
+parley  0 42 320 124           1 1    0 -84      0.75   over rows plate
+# who is under what effect: all of it on the top screen
+effects hide
+# the game explaining something in a window of its own, in a battle or anywhere else: nothing over it
+explain hide
+# a page about one demon: its name on the band across the top, its art at the right in full, and in
+# a column left of it its level, HP and MP, what it resists, its five stats side by side (under each
+# other on the console), then the list to choose from and what the choice does, the buttons under
+# it. the Cathedral's pages about a demon, its room blurred behind them, the camera moved so that
+# Mido's bubble has its place at the bottom right
+demon   scene 110 1 16
+demon   hints 955D7158A86EF9A9
+demon   frame  0 0 400 219     0 0    0 0        1      wide
+demon   frame  100 219 60 17   0 0    0 0        1      band
+demon   art    0 0 400 240     1 0    0 0        1
+demon   text   0 0 255 35      0 0    0 0        1
+demon   text   6 200 104 17    0 0    198 18     0.6
+demon   text   259 1 131 37    1 0    -4 3       0.75
+demon   text   4 37 186 46     0 0    4 38       0.59
+demon   text   7 82 157 32.5   0 0    117 39     0.555
+demon   text   0 115 57 15.8   0 0    4 67.5     0.6
+demon   text   0 131 57 15.8   0 0    45.4 67.5  0.6
+demon   text   0 147 57 15.8   0 0    86.9 67.5  0.6
+demon   text   0 163 57 15.8   0 0    128.3 67.5 0.6
+demon   text   0 179 57 15.8   0 0    169.8 67.5 0.6
+demon   0 0 320 221            0 0    4 79.5     0.625  clear
+demon   0 221 320 19           0 0    4 221      0.7    clear
+demon   speech 0 0 400 240     1 1    0 0        0.66
+# the camp menu's skills, and its status and stock
+skills  scene 0 1 0
+skills  hints 955D7158A86EF9A9
+skills  frame  0 0 400 219     0 0    0 0        1      wide
+skills  frame  100 219 60 17   0 0    0 0        1      band
+skills  art    0 0 400 240     1 0    0 0        1
+skills  text   0 0 255 35      0 0    0 0        1
+skills  text   6 200 104 17    0 0    198 18     0.6
+skills  text   259 1 131 37    1 0    -4 3       0.75
+skills  text   4 37 186 46     0 0    4 38       0.59
+skills  text   7 82 157 32.5   0 0    117 39     0.555
+skills  text   0 115 57 15.8   0 0    4 67.5     0.6
+skills  text   0 131 57 15.8   0 0    45.4 67.5  0.6
+skills  text   0 147 57 15.8   0 0    86.9 67.5  0.6
+skills  text   0 163 57 15.8   0 0    128.3 67.5 0.6
+skills  text   0 179 57 15.8   0 0    169.8 67.5 0.6
+skills  0 0 320 221            0 0    4 79.5     0.625  clear
+skills  0 221 320 19           0 0    4 221      0.7    clear
+skills  speech 0 0 400 240     1 1    0 0        0.66
+status  scene 0 1 0
+status  hints 955D7158A86EF9A9
+status  frame  0 0 400 219     0 0    0 0        1      wide
+status  frame  100 219 60 17   0 0    0 0        1      band
+status  art    0 0 400 240     1 0    0 0        1
+status  text   0 0 255 35      0 0    0 0        1
+status  text   6 200 104 17    0 0    198 18     0.6
+status  text   259 1 131 37    1 0    -4 3       0.75
+status  text   4 37 186 46     0 0    4 38       0.59
+status  text   7 82 157 32.5   0 0    117 39     0.555
+status  text   0 115 57 15.8   0 0    4 67.5     0.6
+status  text   0 131 57 15.8   0 0    45.4 67.5  0.6
+status  text   0 147 57 15.8   0 0    86.9 67.5  0.6
+status  text   0 163 57 15.8   0 0    128.3 67.5 0.6
+status  text   0 179 57 15.8   0 0    169.8 67.5 0.6
+status  0 0 320 221            0 0    4 79.5     0.625  clear
+status  0 221 320 19           0 0    4 221      0.7    clear
+status  speech 0 0 400 240     1 1    0 0        0.66
+# equipment, in the camp menu and at the blacksmith's, and the camp menu's saves: the same, the hero's
+# model at the right (it is part of the scene), what a choice would change next to each stat
+equip   scene 0 1 0
+equip   hints 955D7158A86EF9A9
+equip   backdrop fill
+equip   frame  0 0 230 38      0 0    0 -1       0.96
+equip   frame  6 200 104 17    0 0    152 18     0.6
+equip   frame  4 37 186 46     0 0    4 38       0.59
+equip   frame  7 82 157 32.5   0 0    117 39     0.555
+equip   frame  0 115 57 15.8   0 0    4 67.5     0.6
+equip   frame  181 118 36 14.5 0 0    38 69.3    0.6
+equip   frame  0 131 57 15.8   0 0    62 67.5    0.6
+equip   frame  181 134 36 14.5 0 0    96 69.3    0.6
+equip   frame  0 147 57 15.8   0 0    120 67.5   0.6
+equip   frame  181 150 36 14.5 0 0    154 69.3   0.6
+equip   frame  0 163 57 15.8   0 0    178 67.5   0.6
+equip   frame  181 166 36 14.5 0 0    212 69.3   0.6
+equip   frame  0 179 57 15.8   0 0    236 67.5   0.6
+equip   frame  181 182 36 14.5 0 0    270 69.3   0.6
+equip   0 0 320 221            0 0    4 79.5     0.625  clear
+equip   0 221 320 19           0 0    4 221      0.7    clear
+# the camp menu's quests: the quest's title, client and task all across the top, the list under them
+# at the left, what it is about at the right
+quest   scene 0 0.8 0
+quest   hints 955D7158A86EF9A9
+quest   frame  0 0 400 81      0 0    0 0        1      wide
+quest   frame  6 82 390 158    1 0    -5 85      0.55
+quest   0 0 320 221            0 0    5 85       0.61   clear
+quest   0 221 320 19           1 0    -2 221     0.8    clear
+# the Cathedral of Shadows: its menu or a list at the left, its room moved over so that Mido stands
+# clear of it, and what he says at the bottom right
+cathedral scene 110 1 0
+cathedral hints 955D7158A86EF9A9
+cathedral frame  0 0 400 240   0 0    0 0        1      wide
+cathedral 0 0 320 240          0 0    6 10       0.74   clear
+cathedral speech 0 0 400 240   1 1    0 0        0.66
+# a fusion going on, and the new demon's greeting: the top screen has it all
+fusing  hide
+# a shop: what it sells or buys at the left, under its name; its picture, wider than the screen,
+# moved over so that the keeper stands clear of the list, and what they say at the bottom right
+shop    scene 56 1 0 painted E7473AD18D63C365
+shop    hints 955D7158A86EF9A9
+shop    backdrop fill
+shop    top    0 0 400 40      0 0    0 0        1      wide
+shop    speech 0 150 400 90    1 1    0 0        0.66
+shop    0 0 320 240            0 0    4 26       0.66   clear
+# choosing where to go in a town: the places down the left edge under the town's name, the chosen one's
+# picture and what it is below them, and the town's art, wider than the screen, moved over so that it
+# stands clear of them. OK and Back on the game's own bar along the foot
+place   scene 56 1 0
+place   hints 955D7158A86EF9A9
+place   backdrop fill
+place   over list
+place   frame 0 0 400 240      0 0    0 0        1      wide
+place   151 51 164 101         0 0    5 125      0.66   under clear
+place   4 190 312 30           0 0    4 195      0.7    under clear
+place   0 10 212 178           0 0    0 20       0.75   over
+place   214 222 106 18         1 1    -4 -3      0.75
+# a battle's results: the top screen says it all; only the reserve demons' EXP, small at the bottom left
+results 10 9 148 32     0 1     4 -4     0.5
+# the title screen's menu: its items (New Game to Exit Game) in a column in the middle of the
+# screen, in the black below Shin Megami Tensei, clear of the IV at the right and the copyright
+# at the bottom; a row each, closer together than the game spaces them (the highlight's dark band
+# is lost in the black, the chosen one green); its description and button bar left out. Its text,
+# drawn near black for the grey backdrop left out, turns light (lift)
+title   40 54 240 18   0.5 0   0 168  0.55
+title   40 81 240 18   0.5 0   0 179  0.55
+title   40 108 240 18   0.5 0   0 190  0.55
+title   40 135 240 18   0.5 0   0 201  0.55
+title   40 162 240 18   0.5 0   0 212  0.55
+title   lift 433DBBC0F17E0AF3
+# the grey panel the menu is drawn on (drawn with no texture, -) and the highlight's band (a white
+# sheet the game tints) left out too: the items float by themselves over the black, the chosen one green
+title   backdrop 955D7158A86EF9A9 -
+# the title screen's Load list, the camp menu's own page: laid out as that one, see equip
+load     scene 0 1 0
+load     hints 955D7158A86EF9A9
+load     backdrop fill
+load     frame  0 0 230 38      0 0    0 -1       0.96
+load     frame  6 200 104 17    0 0    152 18     0.6
+load     frame  4 37 186 46     0 0    4 38       0.59
+load     frame  7 82 157 32.5   0 0    117 39     0.555
+load     frame  0 115 57 15.8   0 0    4 67.5     0.6
+load     frame  181 118 36 14.5 0 0    38 69.3    0.6
+load     frame  0 131 57 15.8   0 0    62 67.5    0.6
+load     frame  181 134 36 14.5 0 0    96 69.3    0.6
+load     frame  0 147 57 15.8   0 0    120 67.5   0.6
+load     frame  181 150 36 14.5 0 0    154 69.3   0.6
+load     frame  0 163 57 15.8   0 0    178 67.5   0.6
+load     frame  181 166 36 14.5 0 0    212 69.3   0.6
+load     frame  0 179 57 15.8   0 0    236 67.5   0.6
+load     frame  181 182 36 14.5 0 0    270 69.3   0.6
+load     0 0 320 221            0 0    4 79.5     0.625  clear
+load     0 221 320 19           0 0    4 221      0.7    clear
+# the title screen's Audio Settings: the volumes in the middle of the title, which is darkened and out
+# of focus behind them, their description and the buttons below
+sound   scene 0 0.5 4 painted 1
+sound   hints 955D7158A86EF9A9
+sound   28 18 264 168          0.5 0  0 22       0.98   clear
+sound   0 188 320 33           0.5 0  0 190      0.8    clear
+sound   0 221 320 19           1 0    -2 221     0.8    clear
+# the title screen's intro, before its menu comes up: nothing below (it is black until then)
+intro   hide
+# a level up, laid out as a page about a demon is, see there: LEVEL UP at the bottom left, and the
+# list of the bottom screen, which has every stat before and after, in place of the top screen's own;
+# what the chosen stat does under it, and the Equal, Reset and Allot buttons at the bottom right
+levelup scene 0 1 0
+levelup hints 955D7158A86EF9A9
+levelup frame 0 0 400 219      0 0    0 0        1      wide
+levelup text 1 216 12 24       0 0    0 0        1      band
+levelup text 14 216 386 24     0 1    0 -1       0.72
+levelup art 0 0 400 240        1 0    0 0        1
+levelup text 0 0 255 35        0 0    0 0        1
+levelup text 4 37 186 46       0 0    4 38       0.59
+levelup text 7 82 157 32.5     0 0    117 39     0.555
+levelup speech 0 0 400 240     1 1    0 0        0.66
+levelup over 45 163
+levelup 0 0 320 221            0 0    4 68       0.67   clear under
+levelup 160 222 158 17         1 1    -4 -4      0.75
+# a level up with a message of the game's, or Burroughs speaking: the same, that at the bottom right
+levelask scene 0 1 0
+levelask hints 955D7158A86EF9A9
+levelask frame 0 0 400 219      0 0    0 0        1      wide
+levelask text 1 216 12 24       0 0    0 0        1      band
+levelask text 14 216 386 24     0 1    0 -1       0.72
+levelask art 0 0 400 240        1 0    0 0        1
+levelask text 0 0 255 35        0 0    0 0        1
+levelask text 4 37 186 46       0 0    4 38       0.59
+levelask text 7 82 157 32.5     0 0    117 39     0.555
+levelask speech 0 0 400 240     1 1    0 0        0.66
+levelask over 45 163
+levelask 0 0 320 180            0 0    4 68       0.67   clear under
+levelask message 0 178 400 62   1 1    0 0        0.66
+# then its Yes and No, above what they are asked with
+levelchoice scene 0 1 0
+levelchoice hints 955D7158A86EF9A9
+levelchoice frame 0 0 400 219      0 0    0 0        1      wide
+levelchoice text 1 216 12 24       0 0    0 0        1      band
+levelchoice text 14 216 386 24     0 1    0 -1       0.72
+levelchoice art 0 0 400 240        1 0    0 0        1
+levelchoice text 0 0 255 35        0 0    0 0        1
+levelchoice text 4 37 186 46       0 0    4 38       0.59
+levelchoice text 7 82 157 32.5     0 0    117 39     0.555
+levelchoice speech 0 0 400 240     1 1    0 0        0.66
+levelchoice over 45 163
+levelchoice 0 0 320 180            0 0    4 68       0.67   clear under
+levelchoice 0 42 320 124           1 1    0 -47      0.8    over rows plate
+levelchoice message 0 178 400 62   1 1    0 0        0.66
+# the App Points it brings, over the top screen's own stats
+points  scene 0 1 0
+points  hints 955D7158A86EF9A9
+points  frame 0 0 400 219      0 0    0 0        1      wide
+points  text 1 216 12 24       0 0    0 0        1      band
+points  text 14 216 386 24     0 1    0 -1       0.72
+points  art 0 0 400 240        1 0    0 0        1
+points  text 0 0 255 35        0 0    0 0        1
+points  text 4 37 186 46       0 0    4 38       0.59
+points  text 7 82 157 32.5     0 0    117 39     0.555
+points  speech 0 0 400 240     1 1    0 0        0.66
+points  over 45 163
+points  text 0 115 217 82      0 0    0 88       0.9
+points  61 89 197 19           0 0    4 68       0.75   clear under
+points  message 0 178 400 62   1 1    0 0        0.66
+# a demon's level up: the top screen says it all
+raised  hide
+# a demon telling of a new skill, and one teaching its own to Flynn: the demon and the room behind
+# it moved to the right, the skills at the left, what it says at the bottom right
+newskill scene 110 1 0 painted DD2EB446ED1BD22F
+newskill hints 955D7158A86EF9A9
+newskill 0 0 320 221           0 0    4 14       0.625  clear
+newskill 0 221 320 19          0 0    4 154      0.7    clear
+newskill speech 0 0 400 240    1 1    0 0        0.66
+whisper  scene 110 1 0 painted DD2EB446ED1BD22F
+whisper  hints 955D7158A86EF9A9
+whisper  0 0 320 221           0 0    4 14       0.625  clear
+whisper  0 221 320 19          0 0    4 154      0.7    clear
+whisper  speech 0 0 400 240    1 1    0 0        0.66
+# talking, on the field, in a town or at a shop: whom to talk to or what to answer, a bar for each at
+# the left above the speech bubble; the scene moved over so that whoever speaks stands clear of them,
+# the bubble's tail with it
+talk    scene 56 1 0 painted E7473AD18D63C365 36
+talk    hints 955D7158A86EF9A9
+talk    backdrop fill
+talk    over 45 163
+talk    frame 0 0 400 240      0 0    0 0        1      wide
+talk    speech 0 0 400 240     0 0    0 0        1      wide
+talk    0 42 320 124           0 1    0 -84      0.85   over rows plate
+# the name entry as a new game begins: the name so far over the keyboard, the one it is for beside it
+naming  scene 110 1 0
+naming  backdrop fill
+naming  hints 955D7158A86EF9A9
+naming  frame 100 63 200 56    0   0   4 2     1
+naming  0 27 320 195     0   0   4 57    0.625 clear
+naming  0 221 320 19     0   0   4 221   0.7 clear
+# the Gauntlet asking to be touched, in the story's beginning: its icon over the scene. the A button
+# touches it, see touched_by_button
+engage  backdrop fill
+engage  0 84 320 96     0.5 0   0 56    1 clear

@@ -1,0 +1,33 @@
+#version 450
+
+// [MIKADO] T120: a depth buffer's depth for DLSS, turned upright as upright.comp turns the screen's colour: the
+// surface has a row per column of the screen. The depth comes copied into a buffer, a word a texel: D24S8's depth in
+// its low 24 bits, or D32S8's float. Written as R32 float, 0 near .. 1 far.
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 0, binding = 0) readonly buffer Depth { uint words[]; };
+layout(set = 0, binding = 1, r32f) uniform writeonly image2D upright;
+
+layout(push_constant) uniform Screen {
+    // the upright picture's width and height
+    ivec2 size;
+    // the words are floats (D32S8) rather than 24 bit depths (D24S8)
+    int floats;
+    // the depth buffer's row length in texels, and how many of its texels
+    // go to one of the screen's along each axis (the game may draw at twice
+    // the screen's size and shrink it in the display transfer)
+    int row;
+    ivec2 factor;
+} screen;
+
+void main() {
+    ivec2 at = ivec2(gl_GlobalInvocationID.xy);
+    if (at.x >= screen.size.x || at.y >= screen.size.y) {
+        return;
+    }
+    // the surface texel upright.comp reads for this pixel, in the depth buffer's texels
+    ivec2 texel = ivec2(screen.size.y - 1 - at.y, screen.size.x - 1 - at.x);
+    uint word = words[texel.y * screen.factor.y * screen.row + texel.x * screen.factor.x];
+    float depth = screen.floats != 0 ? uintBitsToFloat(word) : float(word & 0xFFFFFFu) / 16777215.0;
+    imageStore(upright, at, vec4(depth, 0.0, 0.0, 0.0));
+}

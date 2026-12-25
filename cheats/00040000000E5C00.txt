@@ -1,0 +1,91 @@
+[Max Macca]
+08291C8C 000F423F
+
+[9999 App points]
+1829B470 0000270F
+
+[All items]
+C0000000 00000337
+2829B564 00000063
+DC000000 00000002
+D1000000 00000000
+
+[Hero Max Exp]
+08291CC0 05F5E0FF
+
+[Hero HP/MP]
+08291CAC 270F270F
+08291CBA 270F270F
+
+[Hero Stats]
+08291CB0 03E703E7
+08291CB4 03E703E7
+18291CB8 000003E7
+
+[Macca x2]
+*Multiplies Macca gained (battles, shops, rewards). Needs the smt4-recomp build. Turn on only one Macca multiplier.
+204EFF00 00000002
+
+[Macca x3]
+*Multiplies Macca gained (battles, shops, rewards). Needs the smt4-recomp build. Turn on only one Macca multiplier.
+204EFF00 00000003
+
+[Macca x5]
+*Multiplies Macca gained (battles, shops, rewards). Needs the smt4-recomp build. Turn on only one Macca multiplier.
+204EFF00 00000005
+
+[Hero EXP x2]
+*Multiplies the hero's EXP from battles. Needs the smt4-recomp build. Turn on only one Hero EXP multiplier.
+204EFF01 00000002
+
+[Hero EXP x3]
+*Multiplies the hero's EXP from battles. Needs the smt4-recomp build. Turn on only one Hero EXP multiplier.
+204EFF01 00000003
+
+[Hero EXP x5]
+*Multiplies the hero's EXP from battles. Needs the smt4-recomp build. Turn on only one Hero EXP multiplier.
+204EFF01 00000005
+
+[App Points x2]
+*Multiplies App Points gained. Needs the smt4-recomp build. Turn on only one App Points multiplier.
+204EFF02 00000002
+
+[App Points x3]
+*Multiplies App Points gained. Needs the smt4-recomp build. Turn on only one App Points multiplier.
+204EFF02 00000003
+
+[App Points x5]
+*Multiplies App Points gained. Needs the smt4-recomp build. Turn on only one App Points multiplier.
+204EFF02 00000005
+
+[Demon EXP x2]
+*Multiplies the EXP demons get from battles (party and stock). Needs the smt4-recomp build. Turn on only one Demon EXP multiplier.
+204EFF03 00000002
+
+[Demon EXP x3]
+*Multiplies the EXP demons get from battles (party and stock). Needs the smt4-recomp build. Turn on only one Demon EXP multiplier.
+204EFF03 00000003
+
+[Demon EXP x5]
+*Multiplies the EXP demons get from battles (party and stock). Needs the smt4-recomp build. Turn on only one Demon EXP multiplier.
+204EFF03 00000005
+
+[Widescreen 16:9]
+*Draws the 3D scene wider (more view at the sides, same height). Set Zakuro's Top screen shape to 16:9 too, or the picture comes out squeezed. Needs the smt4-recomp build. Takes effect at the next scene change.
+204EFF04 00000001
+
+[Widescreen 21:9]
+*Draws the 3D scene wider (more view at the sides, same height). Set Zakuro's Top screen shape to 21:9 too, or the picture comes out squeezed. Needs the smt4-recomp build. Takes effect at the next scene change.
+204EFF04 00000002
+
+[Easy Recruit]
+*Every negotiation goes your way: answers please the demon, refusing or not having what it asks still works, and it doesn't run off or cheat you. It still asks for things; turn it off to negotiate normally. Needs the smt4-recomp build.
+204EFF05 00000001
+
+[Show Alignment]
+*Shows the hero's Law/Chaos alignment in the bottom right corner: Law is +9 and up, Chaos -9 and down, Neutral between, as the endings count it. Needs the smt4-recomp build.
+204EFF06 00000001
+
+[Alignment Notices]
+*Shows a notice each time a choice changes the hero's alignment, by how much and toward which side. Needs the smt4-recomp build.
+204EFF07 00000001

@@ -1,0 +1,128 @@
+# [MIKADO] HUD: which screen the bottom one shows, by what the game's own code runs, a line each:
+#   <kind> <task|sheet|caller> <hex> [top]
+#     task: a draw callback of the game's task loop; sheet: a sprite sheet drawn from;
+#     caller: a place in the game's code that draws sprites (all v1.0.0 addresses);
+#     a sheet or caller counts when drawn on the bottom screen, or with top, on the top one
+# the first of these kinds marked shows: engage explain naming levelup whisper points results cathedral
+# title menu newskill raised battle shop talk place map (explain only without talk: a choice to make
+# goes before it); the other kinds are steps of these, and more marks
+# tell those apart (commands ready minimap titlemenu plain goods info); with none marked, the whole
+# bottom screen shows. config\hud_modes_log.txt records what ran when, and F12 writes a line there
+# to find a moment by.
+# the Cathedral of Shadows (opened from the camp menu): its draw routines
+cathedral task 1ADC98
+cathedral task 17FE9C
+# its pages about a demon: the sheet its stats come from, on the top screen
+demon   sheet 1A top
+# a fusion going on, and the new demon's greeting: a place in the code drawing the bottom screen's program
+fusing  caller 241050
+# a shop's list (with the sheet of the demon pages on the top screen it is laid out as equip), and
+# what it sells drawn there: without that the shop's keeper is talked to
+shop    sheet 2B
+goods   caller 230F7C
+goods   caller 2312F0
+# the camp menu (Burroughs, skills, items, ...): its draw routines
+menu    task 18B1A4
+menu    task 1A001C
+menu    task 1C3ED4
+menu    task 21243C
+menu    task 32CB08
+# the camp menu's skills: places in the code drawing the skill list (the top screen shows the chosen
+# demon's stats and art)
+skills  caller 1AEC58
+skills  caller 1AEC78
+skills  caller 1AED14
+# the camp menu's status: a place in the code drawing it (the top screen shows the chosen one's stats)
+status  caller 2515C4
+# the title screen's menu there to choose from
+titlemenu caller 2CA860
+# the camp menu's equipment, and the blacksmith's: places in the code drawing what there is to wear
+equip   caller 1AE4C4
+equip   caller 1AEA08
+equip   caller 2DB150
+equip   caller 214A30
+# the camp menu's quests
+quest   caller 290CAC
+quest   caller 290CDC
+# the camp menu's Burroughs App list (it runs the quest list's code too)
+apps    caller 33171C
+# the Play Log, shown like the menu though it runs the quest list's code too
+plain   caller 194A7C
+plain   caller 194B20
+# choosing where to go in a town
+place   caller 22AFF0
+place   caller 22B024
+# a battle's results: the sprite sheet only they draw from, on either screen
+results sheet 28
+results sheet 28 top
+# a battle (commands, skills, targets, every turn): its draw routines
+battle  task 1B55F0
+battle  task 1E49C4
+# a battle's command menu open (commands, skills, targets): places in the code drawing its sprites;
+# a battle with none of them is playing its attacks, and shows only the HP bars
+commands caller 25D65C
+commands caller 25D680
+commands caller 25F12C
+commands caller 25F618
+commands caller 2181D0
+commands caller 2602DC
+# a battle's target choice (the target grid): places in the code drawing its sprites
+target  caller 2F159C
+target  caller 2F15BC
+target  caller 2F1DBC
+target  caller 2F1DD8
+# its commands all there, one of them lit up; before that they are still coming up
+ready   caller 2181D0
+# and a level up all there: LEVEL UP come to rest on the top screen
+ready   caller 1A3A18 top
+# a battle stopped for something said (a demon talked over): the message's draw routine
+parley  task 1F417C
+# a battle's table of who is under what effect, on the top screen
+effects caller 33CA4C top
+# the game's own line of news along the foot of the top screen, which what lies there makes room for
+info    caller 11AEE4 top
+# the title screen: its draw routines (only there), and its Load list's (also in the camp menu)
+title   task 2CA7A8
+title   task 1E989C
+# its Audio Settings
+sound   task 2CAFD0
+load    task 18F560
+load    task 1CDDF8
+# a level up (after a battle's results): places in the code drawing its sprites
+levelup caller 3B7460
+levelup caller 3B7484
+levelup caller 3B780C
+levelup caller 3B7AF4
+# a level up with a message or with Burroughs speaking (on the top screen), then with its Yes or No to
+# choose from
+levelask caller 2B9C50 top
+levelask caller 2B9C6C top
+levelchoice caller 116E40 top
+levelchoice caller 116E90 top
+# the App Points a level up brings: places in the code drawing them
+points  caller 3B6CCC
+points  caller 3B6CF4
+# a demon's level up: LEVEL UP on the top screen; without that, the demon speaking of a new skill,
+# its skills being drawn from here
+raised  caller 1A38DC top
+newskill caller 187630
+newskill caller 188294
+# a demon teaching its skills to Flynn: places in the code drawing both their lists
+whisper caller 3B4C94
+whisper caller 3B5804
+# talking on the field: whom to talk to, then what to answer
+talk    caller 10A9F4
+# the game explaining something in a window of its own: places in the code drawing it on the top screen
+explain caller 116AB0 top
+explain caller 116C4C top
+explain caller 116C74 top
+# the field (exploring): its draw routines
+map     task 1E9414
+map     task 1B7E78
+# the field's minimap drawn: it starts about a second after a battle or a load, and until then
+# the field shows nothing of the bottom screen
+minimap task 1D9198
+# the name entry's keyboard, as a new game begins
+naming  caller 39750C
+# the Gauntlet asking to be touched as the story begins
+engage  task 2ED5D0

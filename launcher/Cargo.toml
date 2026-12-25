@@ -1,0 +1,28 @@
+[package]
+name = "mikado-launcher"
+version = "0.2.0"
+edition = "2021"
+description = "SMTIV_PC: installer and launcher; graphics, controls, audio / language and mods settings, shader precompilation, play"
+license = "MIT"
+publish = false
+
+# [MIKADO] T153: the launcher and installer, SMTIV_PC.exe
+[[bin]]
+name = "SMTIV_PC"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.37", default-features = false, features = ["default_fonts", "glow", "links", "clipboard"] }
+rfd = "0.17"
+toml = "1"
+gilrs = "0.11"
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = "s"
+strip = true
+
+# a project of its own, separate from the game's
+[workspace]

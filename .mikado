@@ -1,0 +1,1 @@
+Mikado portable install root: config/, save/, mods/ and cache/ live here (third_party/zakuro/crates/zakuro-common/src/portable.rs).

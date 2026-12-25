@@ -1,0 +1,52 @@
+#version 450
+
+// [MIKADO] HUD: a part of the top screen (hud/parts.rs) turned upright for
+// the presenter, the way the transfer and upright.comp would do the whole
+// picture: the buffer has a row per column of the screen, bottom first, and
+// more than one of its pixels across make one up the screen (the game draws
+// it twice as tall and halves it), averaged here with their alpha, the part's
+// colours over black and how much covers each pixel. a picture smaller than
+// the screen's takes the mean of a whole block of it, for the blur.
+//   glsl2spv part.comp part.comp.spv comp
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 0, binding = 0, rgba8) uniform readonly image2D source;
+layout(set = 0, binding = 1, rgba8) uniform writeonly image2D upright;
+
+layout(push_constant) uniform Cut {
+    // the upright picture's width and height
+    ivec2 size;
+    // how many of the buffer's pixels across make one up the picture, and
+    // how many of its rows one along it
+    ivec2 block;
+    // the rows the screen takes, the one it starts at, and the buffer's
+    int rows;
+    int source_row;
+    int source_height;
+    // whether the copy turns it over, and whether nothing shows through
+    int flip;
+    int solid;
+} cut;
+
+void main() {
+    ivec2 at = ivec2(gl_GlobalInvocationID.xy);
+    if (at.x >= cut.size.x || at.y >= cut.size.y) {
+        return;
+    }
+    vec4 sum = vec4(0.0);
+    for (int dy = 0; dy < cut.block.y; dy++) {
+        int y = at.x * cut.block.y + dy;
+        if (cut.flip != 0) {
+            y = cut.rows - 1 - y;
+        }
+        int row = cut.source_height - 1 - (cut.source_row + y);
+        for (int dx = 0; dx < cut.block.x; dx++) {
+            sum += imageLoad(source, ivec2((cut.size.y - 1 - at.y) * cut.block.x + dx, row));
+        }
+    }
+    vec4 mean = sum / float(cut.block.x * cut.block.y);
+    if (cut.solid != 0) {
+        mean.a = 1.0;
+    }
+    imageStore(upright, at, mean);
+}
