@@ -1,5 +1,26 @@
 # Mikado — handoff (newest first)
 
+## New versions: the launcher's update check (2026-12-26)
+
+- **`launcher/src/update.rs`.** The launcher reads `releases/latest/download/update.toml` (curl, in a thread, 10 s at most)
+  and compares it with `version.txt`. Update downloads the release's zip, checks its SHA-256, swaps the files that differ,
+  starts the new `SMTIV_PC.exe --finish-update`, and that one builds the game. The old files and the old `mikado.exe` wait in
+  `cache\update` and go back if anything fails; an update cut short is undone at the next start (`mend`).
+- **`target\release\.mikado-version`**, written by tools/build, says which version the game was built from. When it isn't
+  `version.txt`'s, the launcher offers to build again. That also covers a zip unpacked by hand: no more deleting `target`.
+- **Every release needs**: `version.txt` raised, `SMTIV_PC.exe` built from the source as it is, and **`update.toml` next to the
+  zip**, or nobody is told:
+
+  ```toml
+  version = "0.1.3"
+  size = 39916035          # the zip's bytes
+  sha256 = "..."           # the zip's
+  changes = ["A few short lines", "of what is new"]   # six at most
+  long = false             # true when overrides\ or RECOMP_REV changed: the code is converted again, 20 to 40 minutes
+  ```
+- To try one: serve a folder with `update.toml` and the zip, set `MIKADO_UPDATE_URL` to its address, and run a copy of the
+  port with `SMTIV_PC.exe --update`.
+
 ## Ready to publish (2026-12-25)
 
 - **What Git takes is what may be shared** (`.gitignore`): the source, the docs, `config\hud_layouts.txt` and

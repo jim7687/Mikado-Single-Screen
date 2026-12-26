@@ -9,6 +9,7 @@
 //!
 //! `--shot <file.png> <tab>` renders a tab (0-5) to a PNG and quits (for checking the layout). `--install <1-9>`
 //! starts the installer with that choice.
+//! `--update` puts in the newest version of the port, `--finish-update` builds the game after one (update.rs).
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -26,6 +27,7 @@ const BAD: Color32 = Color32::from_rgb(240, 100, 100);
 
 #[path = "../../tools/build/src/sha256.rs"]
 mod sha256;
+mod update;
 
 fn main() -> eframe::Result {
     let shot = shot_args();
@@ -383,6 +385,32 @@ const TEXT: &[(&str, &str, &str)] = &[
     ("Falha ao preparar o botão Sair do Jogo (veja build\\exit.log)", "Preparing the Exit Game button failed (see build\\exit.log)", "Falló la preparación del botón Salir del juego (ver build\\exit.log)"),
     // [MIKADO] T153: the installer
     ("1. O que instalar", "1. What to install", "1. Qué instalar"),
+    ("Baixar a versão nova (uns 40 MB)", "Download the new version (about 40 MB)", "Descargar la versión nueva (unos 40 MB)"),
+    ("Colocar os arquivos novos", "Put the new files in", "Colocar los archivos nuevos"),
+    ("Atualizando", "Updating", "Actualizando"),
+    ("Atualizar", "Update", "Actualizar"),
+    ("Depois", "Later", "Después"),
+    ("Terminar", "Finish", "Terminar"),
+    ("Ver no GitHub", "See on GitHub", "Ver en GitHub"),
+    ("Versões novas", "New versions", "Versiones nuevas"),
+    ("Versão nova", "New version", "Versión nueva"),
+    ("Você tem a", "You have", "Tienes la"),
+    ("Procurando...", "Checking...", "Buscando..."),
+    ("Procurar agora", "Check now", "Buscar ahora"),
+    ("Procurar uma versão nova no GitHub ao abrir (nada sobre você é enviado)", "Check GitHub for a new version when this opens (nothing about you is sent)", "Buscar una versión nueva en GitHub al abrir (no se envía nada sobre ti)"),
+    ("Você já tem a versão mais nova.", "You already have the newest version.", "Ya tienes la versión más nueva."),
+    ("Não foi possível procurar uma versão nova: confira a internet.", "Could not check for a new version: check the internet.", "No se pudo buscar una versión nueva: revisa internet."),
+    ("Falta terminar a atualização", "The update isn't finished", "Falta terminar la actualización"),
+    ("Os arquivos já são da versão", "The files are already from", "Los archivos ya son de la"),
+    ("Falta compilar o jogo de novo no seu PC, o que costuma levar alguns minutos.", "The game still has to be rebuilt on your PC, which usually takes a few minutes.", "Falta compilar el juego de nuevo en tu PC, lo que suele tardar unos minutos."),
+    ("Baixa uns 40 MB e compila o jogo de novo no seu PC, o que costuma levar alguns minutos. Seus saves e ajustes ficam.", "Downloads about 40 MB and rebuilds the game on your PC, which usually takes a few minutes. Your saves and settings stay.", "Descarga unos 40 MB y compila el juego de nuevo en tu PC, lo que suele tardar unos minutos. Tus partidas y ajustes se conservan."),
+    ("Baixa uns 40 MB e compila o jogo de novo no seu PC: desta vez 20 a 40 minutos, como na primeira. Seus saves e ajustes ficam.", "Downloads about 40 MB and rebuilds the game on your PC: 20 to 40 minutes this time, like the first install. Your saves and settings stay.", "Descarga unos 40 MB y compila el juego de nuevo en tu PC: esta vez de 20 a 40 minutos, como la primera. Tus partidas y ajustes se conservan."),
+    ("Feche o jogo primeiro.", "Close the game first.", "Cierra el juego primero."),
+    ("Os arquivos novos não puderam ser colocados; nada mudou.", "The new files could not be put in; nothing changed.", "No se pudieron colocar los archivos nuevos; nada cambió."),
+    ("O jogo não foi compilado de novo.", "The game was not rebuilt.", "El juego no se compiló de nuevo."),
+    ("A atualização parou.", "The update stopped.", "La actualización se detuvo."),
+    ("A versão de antes voltou e funciona como antes.", "The version from before is back and works as it did.", "La versión anterior ha vuelto y funciona como antes."),
+    ("Atualização concluída! Clique em JOGAR.", "Update complete! Click PLAY.", "¡Actualización terminada! Pulsa JUGAR."),
     ("2. O jogo", "2. The game", "2. El juego"),
     ("3. Verificação do PC", "3. PC check", "3. Comprobación del PC"),
     ("4. Instalar", "4. Install", "4. Instalar"),
@@ -787,6 +815,9 @@ enum Step {
     Packs,
     Icons,
     Exit,
+    /// [MIKADO] a new version of the port (update.rs)
+    GetUpdate,
+    PlaceUpdate,
 }
 
 impl Step {
@@ -805,6 +836,8 @@ impl Step {
             Step::Packs => "Baixar os ícones de Xbox / PlayStation do Mikado original (2 MB)",
             Step::Icons => "Gerar os ícones de Xbox / PlayStation",
             Step::Exit => "Preparar o botão Sair do Jogo",
+            Step::GetUpdate => "Baixar a versão nova (uns 40 MB)",
+            Step::PlaceUpdate => "Colocar os arquivos novos",
         }
     }
 
@@ -844,6 +877,8 @@ struct Install {
     download: Option<(PathBuf, u64)>,
     /// the command running must succeed
     must: bool,
+    /// a new version of the port is going in, not a choice of the player's
+    update: bool,
 }
 
 fn translate_tool(root: &Path) -> PathBuf {
@@ -1370,6 +1405,8 @@ struct Launcher {
     tools: Tools,
     choice: usize,
     install: Option<Install>,
+    update: update::Update,
+    look_for_updates: bool,
     shot: Option<(PathBuf, usize)>,
     frames: u32,
 }
@@ -1377,6 +1414,7 @@ struct Launcher {
 impl Launcher {
     fn new(ctx: &egui::Context, shot: Option<(PathBuf, usize)>) -> Launcher {
         let root = root();
+        update::mend(&root);
         style(ctx);
         let first_run = !Settings::path(&root).is_file();
         let settings = Settings::load(&root);
@@ -1406,6 +1444,8 @@ impl Launcher {
             tools: Tools::find(),
             choice: launcher_cfg.as_ref().and_then(|t| t.get("install_choice")?.as_integer()).map_or(FIRST_CHOICE, |c| (c as usize).min(CHOICES.len() - 1)),
             install: None,
+            update: update::Update { outdated: update::outdated(&root), ..Default::default() },
+            look_for_updates: launcher_cfg.as_ref().and_then(|t| t.get("check_updates")?.as_bool()).unwrap_or(true),
             shot,
             frames: 0,
             root,
@@ -1421,6 +1461,23 @@ impl Launcher {
         }
         if first_run {
             launcher.preset(1);
+        }
+        if args.iter().any(|a| a == "--finish-update") && launcher.update.outdated {
+            launcher.finish_update();
+        } else if args.iter().any(|a| a == "--update") {
+            launcher.check_updates(ctx, false);
+            launcher.poll_update(true);
+            if launcher.update.news.is_some() {
+                launcher.start_update();
+            }
+        } else if launcher.shot.is_some() {
+            // a picture asks only the address it's given, and waits for it
+            if std::env::var_os("MIKADO_UPDATE_URL").is_some() {
+                launcher.check_updates(ctx, false);
+                launcher.poll_update(true);
+            }
+        } else if launcher.look_for_updates && update::installed(&launcher.root).is_some() && !launcher.root.join(".git").exists() && launcher.exe().is_file() {
+            launcher.check_updates(ctx, false);
         }
         launcher
     }
@@ -1440,6 +1497,7 @@ impl Launcher {
         }
         t.insert("language".into(), self.lang.code().into());
         t.insert("install_choice".into(), (self.choice as i64).into());
+        t.insert("check_updates".into(), self.look_for_updates.into());
         let _ = std::fs::create_dir_all(self.root.join("config"));
         let _ = std::fs::write(self.root.join("config").join("launcher.toml"), toml::to_string(&t).unwrap_or_default());
     }
@@ -1888,7 +1946,8 @@ impl Launcher {
     /// what the choice needs done, in order, given what's there already
     fn plan(&self, parts: Parts) -> Vec<Step> {
         let mut steps = Vec::new();
-        let game = self.exe().is_file();
+        // one built from another version than the files here is to be built again
+        let game = self.exe().is_file() && !self.update.outdated;
         let tool = have_translate_tool(&self.root);
         let builds = !game || (parts.translation && !tool);
         if builds && (self.tools.cargo.is_none() || !self.tools.gnu) {
@@ -2057,6 +2116,10 @@ impl Launcher {
         let _ = std::fs::create_dir_all(self.root.join("build"));
         let _ = std::fs::write(self.root.join("build").join("install.log"), format!("SMTIV_PC install: {parts:?}, steps {steps:?}\n"));
         self.status.clear();
+        self.begin(steps, false);
+    }
+
+    fn begin(&mut self, steps: Vec<Step>, update: bool) {
         self.install = Some(Install {
             steps: steps.into_iter().map(|s| (s, State::Waiting)).collect(),
             at: 0,
@@ -2068,6 +2131,7 @@ impl Launcher {
             error: None,
             download: None,
             must: false,
+            update,
         });
         self.next_step();
     }
@@ -2134,6 +2198,7 @@ impl Launcher {
             }
             Step::Game => {
                 let rom = self.rom.clone().ok_or("sem ROM")?;
+                update::before_build(&self.root)?;
                 let cargo = Tools::find().cargo.ok_or("cargo não encontrado")?;
                 let _ = std::fs::write(self.root.join("build").join(log), "");
                 let mut build = Command::new(cargo);
@@ -2182,6 +2247,8 @@ impl Launcher {
                 let _ = std::fs::remove_file(self.exit_dir().join("made.txt"));
                 queue.push_back((self.exit_command().ok_or("sem ROM ou sem Python")?, true));
             }
+            Step::GetUpdate => queue.extend(self.get_update()?.into_iter().map(|c| (c, true))),
+            Step::PlaceUpdate => queue.push_back((self.open_update()?, true)),
         }
         Ok(queue)
     }
@@ -2213,6 +2280,9 @@ impl Launcher {
                 let (line, hint) = build_failure(&self.root);
                 Err(format!("{} {line}", self.t(hint)))
             }
+            Step::Game if update::outdated(&self.root) => failed("O jogo não foi compilado de novo."),
+            Step::GetUpdate => self.got_update(),
+            Step::PlaceUpdate => self.place_update(),
             Step::Dlss => {
                 let dir = self.exe().parent().map(Path::to_path_buf).unwrap_or_default();
                 for dll in DLSS_DLLS {
@@ -2321,7 +2391,7 @@ impl Launcher {
                     let (line, hint) = build_failure(&self.root);
                     format!("{} {line}", self.t(hint))
                 }
-                Step::Hd => format!("{} {see_log}", self.t(NO_DOWNLOAD)),
+                Step::Hd | Step::GetUpdate => format!("{} {see_log}", self.t(NO_DOWNLOAD)),
                 Step::Packs | Step::TranslationFiles => format!("{} {}", self.t(NO_DOWNLOAD), self.t(BY_HAND)),
                 _ => see_log,
             };
@@ -2342,10 +2412,17 @@ impl Launcher {
         install.child = None;
         install.download = None;
         // the reason too: the steps can be further down than the window shows
+        let updating = install.update;
+        let back = update::after_build(&self.root, error.is_none());
+        self.update.outdated = update::outdated(&self.root);
         self.status = match &error {
+            None if updating => self.t("Atualização concluída! Clique em JOGAR.").into(),
             None => self.t("Instalação concluída! Ajuste o que quiser nas abas e clique em JOGAR.").into(),
-            Some((_, why)) => format!("{} {why}", self.t("A instalação parou.")).trim_end().into(),
+            Some((_, why)) => format!("{} {why}", self.t(if updating { "A atualização parou." } else { "A instalação parou." })).trim_end().into(),
         };
+        if back {
+            self.status = format!("{} {}", self.status, self.t("A versão de antes voltou e funciona como antes."));
+        }
         if let Some(install) = &mut self.install {
             install.error = error;
         }
@@ -2368,9 +2445,66 @@ impl Launcher {
         self.end_install(Some((what, String::new())));
     }
 
+    fn show_steps(&self, ui: &mut egui::Ui, steps: &[(Step, State)]) {
+        for (step, state) in steps {
+            let (mark, color) = match state {
+                State::Waiting => ("○", Color32::from_rgb(150, 156, 168)),
+                State::Running => ("➜", Color32::WHITE),
+                State::Done => ("✔", ACCENT),
+                State::Failed => ("✖", BAD),
+            };
+            ui.label(RichText::new(format!("{mark}  {}", self.t(step.name()))).color(color));
+        }
+        ui.add_space(4.0);
+    }
+
+    /// the step running, how far it is, and its buttons
+    fn show_progress(&mut self, ui: &mut egui::Ui) {
+        let install = self.install.as_ref().unwrap();
+        let step = install.steps.get(install.at).map(|s| s.0);
+        let elapsed = install.step_started.elapsed().as_secs();
+        let (fraction, text) = match (step, &install.download) {
+            (_, Some((file, size))) => {
+                let got = std::fs::metadata(file).map_or(0, |m| m.len());
+                if got >= *size {
+                    (1.0, self.t("Extraindo...").to_owned())
+                } else {
+                    (got as f32 / *size as f32, format!("{} {} / {} MB", self.t("Baixando"), got >> 20, size >> 20))
+                }
+            }
+            (Some(Step::Game), None) => {
+                let (n, name) = game_stage(&self.root);
+                (n as f32 / BUILD_STEPS as f32, format!("{} {n}/{BUILD_STEPS}: {}", self.t("Compilando"), self.t(name)))
+            }
+            (Some(step), None) => ((install.at as f32 + 0.5) / install.steps.len().max(1) as f32, self.t(step.name()).to_owned()),
+            (None, None) => (1.0, String::new()),
+        };
+        let total = install.started.elapsed().as_secs();
+        let label = format!("{text}  ({:02}:{:02}, {} {:02}:{:02})", elapsed / 60, elapsed % 60, self.t("total"), total / 60, total % 60);
+        ui.add(egui::ProgressBar::new(fraction).text(label).desired_width(ui.available_width()));
+        let log = self.root.join("build").join(step.map_or("install.log", Step::log));
+        ui.horizontal(|ui| {
+            if ui.button(self.t("Cancelar")).clicked() {
+                self.cancel_install();
+            }
+            if ui.button(self.t("Abrir o log")).clicked() {
+                open_log(&log);
+            }
+        });
+        ui.label(RichText::new(self.t("O Windows pode pedir permissão para instalar as ferramentas. O PC pode ficar lento enquanto o jogo compila.")).weak());
+    }
+
     /// [MIKADO] T153: the installer: what to install, the game, the PC's check, the steps
     fn tab_install(&mut self, ui: &mut egui::Ui) {
         let running = self.installing();
+        // a new version of the port going in: only how it's going
+        if running && self.install.as_ref().is_some_and(|i| i.update) {
+            section(ui, self.t("Atualizando"));
+            let steps = self.install.as_ref().map(|i| i.steps.clone()).unwrap_or_default();
+            self.show_steps(ui, &steps);
+            self.show_progress(ui);
+            return;
+        }
         section(ui, self.t("1. O que instalar"));
         ui.add_enabled_ui(!running, |ui| {
             // two columns: the game alone and with each part on the left, the combinations on the right
@@ -2426,49 +2560,9 @@ impl Launcher {
         if steps.is_empty() {
             ui.label(RichText::new(self.t("Tudo o que essa opção usa já está instalado: Instalar só aplica a escolha.")).weak());
         }
-        for (step, state) in &steps {
-            let (mark, color) = match state {
-                State::Waiting => ("○", Color32::from_rgb(150, 156, 168)),
-                State::Running => ("➜", Color32::WHITE),
-                State::Done => ("✔", ACCENT),
-                State::Failed => ("✖", BAD),
-            };
-            ui.label(RichText::new(format!("{mark}  {}", self.t(step.name()))).color(color));
-        }
-        ui.add_space(4.0);
+        self.show_steps(ui, &steps);
         if running {
-            let install = self.install.as_ref().unwrap();
-            let step = install.steps.get(install.at).map(|s| s.0);
-            let elapsed = install.step_started.elapsed().as_secs();
-            let (fraction, text) = match (step, &install.download) {
-                (_, Some((file, size))) => {
-                    let got = std::fs::metadata(file).map_or(0, |m| m.len());
-                    if got >= *size {
-                        (1.0, self.t("Extraindo...").to_owned())
-                    } else {
-                        (got as f32 / *size as f32, format!("{} {} / {} MB", self.t("Baixando"), got >> 20, size >> 20))
-                    }
-                }
-                (Some(Step::Game), None) => {
-                    let (n, name) = game_stage(&self.root);
-                    (n as f32 / BUILD_STEPS as f32, format!("{} {n}/{BUILD_STEPS}: {}", self.t("Compilando"), self.t(name)))
-                }
-                (Some(step), None) => ((install.at as f32 + 0.5) / install.steps.len().max(1) as f32, self.t(step.name()).to_owned()),
-                (None, None) => (1.0, String::new()),
-            };
-            let total = install.started.elapsed().as_secs();
-            let label = format!("{text}  ({:02}:{:02}, {} {:02}:{:02})", elapsed / 60, elapsed % 60, self.t("total"), total / 60, total % 60);
-            ui.add(egui::ProgressBar::new(fraction).text(label).desired_width(ui.available_width()));
-            let log = self.root.join("build").join(step.map_or("install.log", Step::log));
-            ui.horizontal(|ui| {
-                if ui.button(self.t("Cancelar")).clicked() {
-                    self.cancel_install();
-                }
-                if ui.button(self.t("Abrir o log")).clicked() {
-                    open_log(&log);
-                }
-            });
-            ui.label(RichText::new(self.t("O Windows pode pedir permissão para instalar as ferramentas. O PC pode ficar lento enquanto o jogo compila.")).weak());
+            self.show_progress(ui);
         } else {
             let blocked = checks.iter().any(|(c, _)| *c == Check::Stop);
             let button = egui::Button::new(RichText::new(self.t("Instalar")).size(18.0).strong().color(Color32::WHITE))
@@ -2492,6 +2586,7 @@ impl Launcher {
             }
         }
 
+        self.update_section(ui);
         section(ui, self.t("Créditos"));
         egui::CollapsingHeader::new(self.t("Créditos e licenças")).show(ui, |ui| {
             for line in CREDITS {
@@ -3146,6 +3241,7 @@ impl eframe::App for Launcher {
             }
         }
         self.poll_install();
+        self.poll_update(false);
         if self.precompile.is_some() || self.job.is_some() || self.installing() {
             ctx.request_repaint_after(Duration::from_millis(200));
         }
@@ -3202,6 +3298,9 @@ impl eframe::App for Launcher {
                 }
             }); }
             ui.add_space(4.0);
+            if !setup {
+                self.update_card(ui);
+            }
             // [MIKADO] T150: until the game is built, the setup in place of the tabs
             if setup {
                 ui.separator();
@@ -3481,7 +3580,7 @@ mod tests {
         for text in CREDITS.iter().chain(&[NO_SINGLE_SCREEN, BAD_DOWNLOAD, NO_DOWNLOAD, BY_HAND]).chain(CHOICES.iter().map(|(name, _)| name)) {
             assert!(keys.contains(text), "no translation: {text}");
         }
-        for step in [Step::Rust, Step::Gcc, Step::Git, Step::Python, Step::Hd, Step::Game, Step::Dlss, Step::TranslationFiles, Step::TranslateTool, Step::Translation, Step::Packs, Step::Icons, Step::Exit] {
+        for step in [Step::Rust, Step::Gcc, Step::Git, Step::Python, Step::Hd, Step::Game, Step::Dlss, Step::TranslationFiles, Step::TranslateTool, Step::Translation, Step::Packs, Step::Icons, Step::Exit, Step::GetUpdate, Step::PlaceUpdate] {
             assert!(keys.contains(&step.name()), "no translation: {}", step.name());
         }
     }

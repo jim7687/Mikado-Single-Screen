@@ -592,6 +592,10 @@ fn build(root: &Path) -> PathBuf {
     if !exe.is_file() {
         fail(&format!("{} was not built", exe.display()));
     }
+    // [MIKADO] the port's version it was built from: the launcher builds it again when the files are another's
+    if let Ok(version) = std::fs::read_to_string(root.join("version.txt")) {
+        let _ = std::fs::write(exe.with_file_name(".mikado-version"), version);
+    }
     exe
 }
 

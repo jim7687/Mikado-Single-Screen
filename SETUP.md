@@ -46,6 +46,22 @@ If a download fails, install again. The icon packs can also be put in place by h
 `tools\padicons\packs`, and a translation's folder goes in `translations`. The
 [original Mikado](https://github.com/StarHelel/Shin-Megami-Tensei-IV-PC-Recompiled) has them.
 
+## New versions
+
+When `SMTIV_PC.exe` opens, it asks GitHub in the background whether there is a newer version. Without internet, or with
+nothing new, you won't notice. When there is one, a box says what changed: **Update** does everything, **Later** leaves it
+for the next time you open the launcher, and PLAY works as always.
+
+- Update downloads about 40 MB, checks it, puts the new files in and rebuilds the game. Most updates take a few minutes.
+  The box says so when one takes as long as the first install.
+- `save`, `mods` and your settings are not touched. If you changed the two layout files in `config`, your copies are kept in
+  `config\old`.
+- If the download or the build fails, the version you had comes back.
+- By hand: close the game, unzip the new version over the old folder, open `SMTIV_PC.exe` and press **Finish**.
+- The end of the **Install** tab has the version you have, **Check now**, and a switch to turn the check off. The check only
+  reads a small file from this project's releases. Nothing about you or your game is sent.
+- A folder made with `git clone` isn't checked: use `git pull`, then press **Finish** in the launcher.
+
 ## Settings and controls
 
 The launcher's tabs have every setting. It starts at 1080p, 16:9 and 30 frames a second. If the game runs slowly, pick

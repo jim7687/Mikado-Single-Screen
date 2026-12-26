@@ -42,6 +42,10 @@ For Linux, Steam Deck, or a version played through to an ending, have a look at
 You need Windows 10 or 11 (64-bit), a graphics card with Vulkan, 8 GB of memory, about 12 GB of free space, internet the
 first time, and **your own decrypted copy of *Shin Megami Tensei IV* (USA)**, as a `.3ds` or `.cci` file.
 
+**New versions**: when `SMTIV_PC.exe` opens it asks GitHub whether there is a newer version, and shows what changed with an
+**Update** button. That downloads it and rebuilds the game, which usually takes a few minutes. Your saves and settings
+stay. Nothing about you is sent, and the check can be turned off at the end of the **Install** tab.
+
 Stuck, or curious about the options and controls? [SETUP.md](SETUP.md) goes through it step by step.
 
 ## What the single screen does
