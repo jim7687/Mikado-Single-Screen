@@ -23,7 +23,9 @@
 #                  floating pieces, in the rows from top to bottom only if they are given
 #   <kind> over <top> <bottom>  splits its bottom screen at a menu the game draws over its own
 #                  pictures, which starts with a plain bar as wide as the screen in the rows from top
-#                  to bottom; `over list` at the first row of a list of places instead
+#                  to bottom; `over list` at the first row of a list of places instead. with `light`
+#                  after the rows what only adds light from there on covers nothing: it shines on what
+#                  the piece lies over
 #   <kind> backdrop <texture>...  more textures left out while the kind's pieces float: the
 #                  panels its menu is drawn on, which over the scene only box it in; - stands for
 #                  the draws with no texture, fill for the plain areas all across the screen a
@@ -31,17 +33,22 @@
 #   <kind> hints <texture>  the row of buttons along the bottom, drawn from the texture, as plain
 #                  hints: their boxes left out, the empty ones too, their labels light, or as dark
 #                  as the game's own where they lie on its message window
+#   <kind> glow <texture>  the frame drawn from the texture that pulses around a battle's chosen card,
+#                  left out, and the plain line around whoever acts: a card cut into pieces only
+#                  shows slivers of them
 #   <kind> lift <texture>...  the near-black text drawn from these textures (the game's font)
 #                  turns light while its pieces float, readable over a dark scene with the grey
 #                  backdrop it was drawn for left out; coloured text stays as it is
-#   <kind> scene <shift> <bright> <blur> [<shade> <reach>] [painted <texture> [<sides>]]
+#   <kind> scene <shift> <bright> <blur> [<shade> <reach>] [painted <texture> [<sides>] | past <texture>]
 #                  the top screen laid out anew as well: its scene (the room, the shop) goes all
 #                  over the window, <shift> pixels further to the right, <bright> times as bright,
 #                  blurred by <blur> pixels, its left edge darker by <shade> as far as <reach>; and
 #                  what the game draws over the scene only shows where these pieces put it. a scene
 #                  painted flat (a shop) ends at the speech bubble, at a message or at the first
 #                  draw from the texture given; one built in 3D goes on for <sides> pixels past the
-#                  sides of the screen. where a scene ends, it is mirrored
+#                  sides of the screen. where a scene ends, it is mirrored.
+#                  past a texture (the grid a menu lies on), what comes after that is the
+#                  page's where the scene is only a painting, a town's; over 3D nothing changes
 #   <kind> top|frame|art|text|speech|message <x> <y> <width> <height> ... <scale> [words]
 #                  a piece of the top screen (of its 400x240 pixels): all over its scene (top); on a
 #                  page with a demon's art its sheet and bands (frame), the art, what else is on it
@@ -53,8 +60,8 @@
 #   backdrop <texture>  a texture of the bottom screen's backdrops (F12 writes each
 #                  picture's draws and textures to config\hud_captures)
 # a kind with no line shows the whole bottom screen in a corner, as F7 / L3 does. The kinds, which
-# config\hud_modes.txt tells apart: map maploading bigmap menu apps skills status quest equip
-# cathedral demon fusing shop place talk explain battle opening action target parley effects results
+# config\hud_modes.txt tells apart: map maploading bigmap menu empty apps skills status quest equip
+# cathedral demon fusing shop place talk explain battle opening action target ally parley effects results
 # levelup levelask levelchoice points raised newskill whisper title intro load sound naming engage
 # other
 # the bottom screen's cloudy backdrop, on the field, in menus and on the title screen (its texture
@@ -85,67 +92,94 @@ apps    solid
 # read over the scene with its backdrop left out
 other   0 0 320 240     0.5 0   0 22     0.8    plate
 other   hints 955D7158A86EF9A9
-# a battle, kept low and small so the demons stay in view: the party down the middle of the left
-# edge (clear of the game's skill banner and enemy names) all through it, each one's HP panel with
-# its portrait beside it. the game draws its menus over the portraits, from a grey bar the commands
+# a battle, kept low and small so the demons stay in view: the party in a row along the foot, under
+# the demons' feet and the enemy names, all through it, each one's HP panel with its portrait beside
+# it (one under the other, up and down choose an ally instead of left and right). the game draws its menus over the portraits, from a grey bar the commands
 # lie on (left out, the buttons floating by themselves; only its rows: the description box's stripes
 # have the same grey), so the party is what is drawn under that and the menus what is drawn over it
-action  3   2 76 37      0 0     4 52    0.9    under
-action  82  2 76 37      0 0     4 86    0.9    under
-action  161 2 76 37      0 0     4 120   0.9    under
-action  240 2 76 37      0 0     4 154   0.9    under
-action  3   39 77 92     0 0     74 52   0.362  under
-action  82  39 77 92     0 0     74 86   0.362  under
-action  161 39 77 92     0 0     74 120  0.362  under
-action  240 39 77 92     0 0     74 154  0.362  under
+action  3 2 76 37       0.5 1  -155.0 -1    0.85   under
+action  82 2 76 37      0.5 1  -60.6 -1     0.85   under
+action  161 2 76 37     0.5 1  33.8 -1      0.85   under
+action  240 2 76 37     0.5 1  128.2 -1     0.85   under
+action  3 39 77 92      0.5 1  -109.1 -1    0.342  under
+action  82 39 77 92     0.5 1  -14.7 -1     0.342  under
+action  161 39 77 92    0.5 1  79.8 -1      0.342  under
+action  240 39 77 92    0.5 1  174.2 -1     0.342  under
 action  key BDBEBD 148 188
 action  over 148 188
-# the commands coming up at the bottom right, the skill list over them (next to whoever acts, which
+action  glow 0C217706F1577E5A
+# the commands coming up at the right above the party, the skill list over them (next to whoever acts, which
 # the fitted piece follows)
-opening 3   2 76 37      0 0     4 52    0.9    under
-opening 82  2 76 37      0 0     4 86    0.9    under
-opening 161 2 76 37      0 0     4 120   0.9    under
-opening 240 2 76 37      0 0     4 154   0.9    under
-opening 3   39 77 92     0 0     74 52   0.362  under
-opening 82  39 77 92     0 0     74 86   0.362  under
-opening 161 39 77 92     0 0     74 120  0.362  under
-opening 240 39 77 92     0 0     74 154  0.362  under
-opening 0 133 320 55    1 1     -4 -4    0.45   over
-opening 0 39 320 92     1 1     -4 -33   0.8    over fit
+opening 3 2 76 37       0.5 1  -155.0 -1    0.85   under
+opening 82 2 76 37      0.5 1  -60.6 -1     0.85   under
+opening 161 2 76 37     0.5 1  33.8 -1      0.85   under
+opening 240 2 76 37     0.5 1  128.2 -1     0.85   under
+opening 3 39 77 92      0.5 1  -109.1 -1    0.342  under
+opening 82 39 77 92     0.5 1  -14.7 -1     0.342  under
+opening 161 39 77 92    0.5 1  79.8 -1      0.342  under
+opening 240 39 77 92    0.5 1  174.2 -1     0.342  under
+opening 0 133 320 55    1 1    -4 -38       0.45   over
+opening 0 39 320 103    1 1    -4 -67       0.8    over fit
 opening key BDBEBD 148 188
 opening over 148 188
-# and there: what the highlighted command or skill does along the bottom, and what else the buttons
-# do, at the bottom left
-battle  3   2 76 37      0 0     4 52    0.9    under
-battle  82  2 76 37      0 0     4 86    0.9    under
-battle  161 2 76 37      0 0     4 120   0.9    under
-battle  240 2 76 37      0 0     4 154   0.9    under
-battle  3   39 77 92     0 0     74 52   0.362  under
-battle  82  39 77 92     0 0     74 86   0.362  under
-battle  161 39 77 92     0 0     74 120  0.362  under
-battle  240 39 77 92     0 0     74 154  0.362  under
-battle  0 133 320 55    1 1     -4 -4    0.45   over
-battle  0 39 320 92     1 1     -4 -33   0.8    over fit
-battle  4 189 312 33    1 1     -152 -4  0.5
-battle  53 221 54 19    0 1     4 -4     0.7
-battle  160 221 53 19   0 1     44 -4    0.7
+opening glow 0C217706F1577E5A
+# and there: what the highlighted command or skill does beside them, and what else the buttons do, at
+# the left
+battle  3 2 76 37       0.5 1  -155.0 -1    0.85   under
+battle  82 2 76 37      0.5 1  -60.6 -1     0.85   under
+battle  161 2 76 37     0.5 1  33.8 -1      0.85   under
+battle  240 2 76 37     0.5 1  128.2 -1     0.85   under
+battle  3 39 77 92      0.5 1  -109.1 -1    0.342  under
+battle  82 39 77 92     0.5 1  -14.7 -1     0.342  under
+battle  161 39 77 92    0.5 1  79.8 -1      0.342  under
+battle  240 39 77 92    0.5 1  174.2 -1     0.342  under
+battle  0 133 320 55    1 1    -4 -38       0.45   over
+battle  0 39 320 103    1 1    -4 -67       0.8    over fit
+battle  4 189 312 33    1 1    -150 -38     0.5
+battle  53 221 54 19    0 1    8 -40        0.7
+battle  160 221 53 19   0 1    48 -40       0.7
 battle  hints 955D7158A86EF9A9
 battle  key BDBEBD 148 188
 battle  over 148 188
+battle  glow 0C217706F1577E5A
 # the target choice: the top screen shows the target, its line and name, so only the skill's bar on
-# top and, where it was, what it does
-target  3   2 76 37      0 0     4 52    0.9    under
-target  82  2 76 37      0 0     4 86    0.9    under
-target  161 2 76 37      0 0     4 120   0.9    under
-target  240 2 76 37      0 0     4 154   0.9    under
-target  3   39 77 92     0 0     74 52   0.362  under
-target  82  39 77 92     0 0     74 86   0.362  under
-target  161 39 77 92     0 0     74 120  0.362  under
-target  240 39 77 92     0 0     74 154  0.362  under
+# top and what it does right under it
+target  3 2 76 37       0.5 1  -155.0 -1    0.85   under
+target  82 2 76 37      0.5 1  -60.6 -1     0.85   under
+target  161 2 76 37     0.5 1  33.8 -1      0.85   under
+target  240 2 76 37     0.5 1  128.2 -1     0.85   under
+target  3 39 77 92      0.5 1  -109.1 -1    0.342  under
+target  82 39 77 92     0.5 1  -14.7 -1     0.342  under
+target  161 39 77 92    0.5 1  79.8 -1      0.342  under
+target  240 39 77 92    0.5 1  174.2 -1     0.342  under
 target  30 29 260 20    0.5 0   0 4      0.94   over
-target  4 189 312 33    1 1     -152 -4  0.5
+target  4 189 312 33    0.5 0  0 26         0.5
 target  key BDBEBD 148 188
 target  over 148 188
+target  glow 0C217706F1577E5A
+# whom of the party an item or a skill is for: the party, the chosen one's card green, as the game
+# lights it up (its frame left out), and what it does: its light is drawn after the commands' bar
+ally    3 2 76 37       0.5 1  -155.0 -1    0.85   under
+ally    82 2 76 37      0.5 1  -60.6 -1     0.85   under
+ally    161 2 76 37     0.5 1  33.8 -1      0.85   under
+ally    240 2 76 37     0.5 1  128.2 -1     0.85   under
+ally    3 39 77 92      0.5 1  -109.1 -1    0.342  under
+ally    82 39 77 92     0.5 1  -14.7 -1     0.342  under
+ally    161 39 77 92    0.5 1  79.8 -1      0.342  under
+ally    240 39 77 92    0.5 1  174.2 -1     0.342  under
+ally    3 2 76 37       0.5 1  -155.0 -1    0.85   over
+ally    82 2 76 37      0.5 1  -60.6 -1     0.85   over
+ally    161 2 76 37     0.5 1  33.8 -1      0.85   over
+ally    240 2 76 37     0.5 1  128.2 -1     0.85   over
+ally    3 39 77 92      0.5 1  -109.1 -1    0.342  over
+ally    82 39 77 92     0.5 1  -14.7 -1     0.342  over
+ally    161 39 77 92    0.5 1  79.8 -1      0.342  over
+ally    240 39 77 92    0.5 1  174.2 -1     0.342  over
+ally    0 133 320 55    1 1    -4 -38       0.45   over
+ally    4 189 312 33    1 1    -150 -38     0.5
+ally    key BDBEBD 148 188
+ally    over 148 188 light
+ally    glow 0C217706F1577E5A
 # a demon talked over, or anything said in a battle: the party up out of the speech bubble's way, and
 # what to answer above it at the right, a bar for each as on the field
 parley  3 2 76 37              0 0    4 24       0.9    under
@@ -157,10 +191,12 @@ parley  82 39 77 92            0 0    74 58      0.362  under
 parley  161 39 77 92           0 0    74 92      0.362  under
 parley  240 39 77 92           0 0    74 126     0.362  under
 parley  over 45 163
+parley  glow 0C217706F1577E5A
 parley  0 42 320 124           1 1    0 -84      0.75   over rows plate
 # who is under what effect: all of it on the top screen
 effects hide
-# the game explaining something in a window of its own, in a battle or anywhere else: nothing over it
+# the game explaining something in a window of its own, in a battle or anywhere else: nothing over it,
+# nor over the list of relics found
 explain hide
 # a page about one demon: its name on the band across the top, its art at the right in full, and in
 # a column left of it its level, HP and MP, what it resists, its five stats side by side (under each
@@ -185,8 +221,9 @@ demon   text   0 179 57 15.8   0 0    169.8 67.5 0.6
 demon   0 0 320 221            0 0    4 79.5     0.625  clear
 demon   0 221 320 19           0 0    4 221      0.7    clear
 demon   speech 0 0 400 240     1 1    0 0        0.66
-# the camp menu's skills, and its status and stock
-skills  scene 0 1 0
+# the camp menu's skills, and its status and stock: over a town's painting too, with no 3D in it, the
+# page is what comes past the grid
+skills  scene 0 1 0 past 2C6B92B0F090CA8A
 skills  hints 955D7158A86EF9A9
 skills  frame  0 0 400 219     0 0    0 0        1      wide
 skills  frame  100 219 60 17   0 0    0 0        1      band
@@ -204,7 +241,7 @@ skills  text   0 179 57 15.8   0 0    169.8 67.5 0.6
 skills  0 0 320 221            0 0    4 79.5     0.625  clear
 skills  0 221 320 19           0 0    4 221      0.7    clear
 skills  speech 0 0 400 240     1 1    0 0        0.66
-status  scene 0 1 0
+status  scene 0 1 0 past 2C6B92B0F090CA8A
 status  hints 955D7158A86EF9A9
 status  frame  0 0 400 219     0 0    0 0        1      wide
 status  frame  100 219 60 17   0 0    0 0        1      band
@@ -244,9 +281,10 @@ equip   frame  181 182 36 14.5 0 0    270 69.3   0.6
 equip   0 0 320 221            0 0    4 79.5     0.625  clear
 equip   0 221 320 19           0 0    4 221      0.7    clear
 # the camp menu's quests: the quest's title, client and task all across the top, the list under them
-# at the left, what it is about at the right
-quest   scene 0 0.8 0
+# at the left, what it is about at the right. over a painting, what comes past the grid
+quest   scene 0 0.8 0 past 2C6B92B0F090CA8A
 quest   hints 955D7158A86EF9A9
+quest   backdrop fill
 quest   frame  0 0 400 81      0 0    0 0        1      wide
 quest   frame  6 82 390 158    1 0    -5 85      0.55   narrow
 quest   0 0 320 221            0 0    5 85       0.61   clear narrow
@@ -316,6 +354,13 @@ load     frame  0 179 57 15.8   0 0    236 67.5   0.6
 load     frame  181 182 36 14.5 0 0    270 69.3   0.6
 load     0 0 320 221            0 0    4 79.5     0.625  clear
 load     0 221 320 19           0 0    4 221      0.7    clear
+# a slot with nothing saved in it, there and in the camp menu's saves: the top screen only says so,
+# in a bar over the middle, and so does the list, which stays where it is: nothing of it but the scene
+empty    scene 0 1 0
+empty    hints 955D7158A86EF9A9
+empty    backdrop fill
+empty    0 0 320 221            0 0    4 79.5     0.625  clear
+empty    0 221 320 19           0 0    4 221      0.7    clear
 # the title screen's Audio Settings: the volumes in the middle of the title, which is darkened and out
 # of focus behind them, their description and the buttons below
 sound   scene 0 0.5 4 painted 1
@@ -409,6 +454,8 @@ talk    over 45 163
 talk    frame 0 0 400 240      0 0    0 0        1      wide
 talk    speech 0 0 400 240     0 0    0 0        1      wide
 talk    0 42 320 124           0 1    0 -84      0.85   over rows plate
+# what is asked for and how many there are of it, above the bubble at the other side
+talk    148 0 172 24           1 1    -4 -66     0.8    over fit
 # the name entry as a new game begins: the name so far over the keyboard, the one it is for beside it
 naming  scene 110 1 0
 naming  backdrop fill

@@ -6,7 +6,7 @@
 # the first of these kinds marked shows: engage explain naming levelup whisper points results cathedral
 # title menu newskill raised battle shop talk place map (explain only without talk: a choice to make
 # goes before it); the other kinds are steps of these, and more marks
-# tell those apart (commands ready minimap titlemenu plain goods info); with none marked, the whole
+# tell those apart (commands ready minimap titlemenu plain goods quests info); with none marked, the whole
 # bottom screen shows. config\hud_modes_log.txt records what ran when, and F12 writes a line there
 # to find a moment by.
 # the Cathedral of Shadows (opened from the camp menu): its draw routines
@@ -44,6 +44,9 @@ equip   caller 214A30
 # the camp menu's quests
 quest   caller 290CAC
 quest   caller 290CDC
+# the list of quests itself, which also opens where they are given and delivered (a tavern), with no
+# camp menu
+quests  caller 1A6CFC
 # the camp menu's Burroughs App list (it runs the quest list's code too)
 apps    caller 33171C
 # the Play Log, shown like the menu though it runs the quest list's code too
@@ -71,6 +74,9 @@ target  caller 2F159C
 target  caller 2F15BC
 target  caller 2F1DBC
 target  caller 2F1DD8
+# whom of the party something is for: places in the code drawing the party's cards for that
+ally    caller 25CFBC
+ally    caller 25D2D8
 # its commands all there, one of them lit up; before that they are still coming up
 ready   caller 2181D0
 # and a level up all there: LEVEL UP come to rest on the top screen
@@ -88,6 +94,8 @@ title   task 1E989C
 sound   task 2CAFD0
 load    task 18F560
 load    task 1CDDF8
+# a slot with nothing saved in it, on the top screen: there and in the camp menu's saves
+empty   caller 1ED9E0 top
 # a level up (after a battle's results): places in the code drawing its sprites
 levelup caller 3B7460
 levelup caller 3B7484
@@ -107,6 +115,8 @@ points  caller 3B6CF4
 raised  caller 1A38DC top
 newskill caller 187630
 newskill caller 188294
+# and with the cursor on the new skill itself
+newskill caller 187E3C
 # a demon teaching its skills to Flynn: places in the code drawing both their lists
 whisper caller 3B4C94
 whisper caller 3B5804
@@ -116,6 +126,10 @@ talk    caller 10A9F4
 explain caller 116AB0 top
 explain caller 116C4C top
 explain caller 116C74 top
+# and the list of what was found (Relics Found), over the foot of the field
+explain caller 2CA248 top
+explain caller 2CA480 top
+explain caller 2CA524 top
 # the field (exploring): its draw routines
 map     task 1E9414
 map     task 1B7E78

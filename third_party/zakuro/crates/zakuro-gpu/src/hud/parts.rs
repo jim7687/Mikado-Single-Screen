@@ -44,6 +44,10 @@ const ART: f32 = 128.0;
 /// pixels, wherever they are while the page slides in or out.
 const ACROSS: f32 = 400.0;
 
+/// the bands of light that slide over the grid of a menu's page go this far
+/// across at least, the page's own 444, in the console's pixels.
+const GLOW: f32 = 448.0;
+
 /// how far a draw goes across and up the screen, how far down that its middle
 /// is, and how far across its left edge, in the console's pixels.
 pub(crate) type Extent = [f32; 4];
@@ -98,6 +102,10 @@ pub struct Wants {
     /// own message or the first draw from this texture (0, only 3D makes a
     /// scene).
     pub painted: u64,
+    /// where no 3D comes, the scene is a painting and ends with the draws from
+    /// this texture and the glows over them (the grid a camp menu's page lies
+    /// on, in a town); 0, not.
+    pub past: u64,
     /// what someone says shows right where the game has it, over the scene,
     /// so the bubble's tail goes along with whom it points at.
     pub tail: bool,
@@ -123,6 +131,8 @@ struct Taking {
     part: Part,
     /// some of the scene's 3D came.
     solid: bool,
+    /// a draw from the texture a page comes past did, see Wants.
+    ground: bool,
     /// where the painting a scene without 3D starts with begins, or one built
     /// in 3D, across the screen as the game has it, and how high the band over
     /// it is that stays where it is.
@@ -144,7 +154,7 @@ struct Taking {
 
 impl Taking {
     const fn new() -> Taking {
-        Taking { wanted: None, last: Wants { art: false, speech: 0, painted: 0, tail: false, sides: 0 }, lens: 0.0, source: 0, drawing: false, part: Part::Scene, solid: false, painting: None, title: 0.0, art: 0, message: false, begun: [false; 5], veils: [[0.0; 4]; 5], veil: [0.0; 4], faded: [0.0; 4] }
+        Taking { wanted: None, last: Wants { art: false, speech: 0, painted: 0, past: 0, tail: false, sides: 0 }, lens: 0.0, source: 0, drawing: false, part: Part::Scene, solid: false, ground: false, painting: None, title: 0.0, art: 0, message: false, begun: [false; 5], veils: [[0.0; 4]; 5], veil: [0.0; 4], faded: [0.0; 4] }
     }
 
     /// a draw: the part it belongs to (the scene its 3D or its painting,
@@ -186,7 +196,7 @@ impl Taking {
         found.filter(|&(part, _)| !gliding || part == Part::Scene)
     }
 
-    fn told(&mut self, Wants { art, speech, painted, .. }: Wants, flat: bool, texture: u64, size: impl Fn() -> Option<Extent>) -> Option<(Part, bool)> {
+    fn told(&mut self, Wants { art, speech, painted, past, .. }: Wants, flat: bool, texture: u64, size: impl Fn() -> Option<Extent>) -> Option<(Part, bool)> {
         if !flat {
             // the scene's 3D; with some of it after what looked like the
             // page over it, that was still the scene's
@@ -195,11 +205,20 @@ impl Taking {
             return Some((Part::Scene, false));
         }
         let begins = self.part == Part::Scene;
-        let message = texture == 0 && (self.solid || painted != 0) && size().is_some_and(is_message);
+        if begins && past != 0 && !self.solid {
+            self.ground |= texture == past;
+            // the glows sliding over the grid go further past the screen's
+            // sides than a page's own bands
+            if !self.ground || texture == past || texture == 0 && size().is_none_or(|[across, ..]| across >= GLOW) {
+                return Some((Part::Scene, false));
+            }
+        }
+        let grounded = self.solid || self.ground;
+        let message = texture == 0 && (grounded || painted != 0) && size().is_some_and(is_message);
         if begins && painted != 0 && !message && (texture == 0 || texture != speech && texture != painted) {
             return Some((Part::Scene, false));
         }
-        if begins && painted == 0 && !self.solid {
+        if begins && painted == 0 && !grounded {
             return None;
         }
         if begins {
@@ -288,7 +307,7 @@ impl Taking {
             self.drawing = false;
         }
         if bottom {
-            (self.drawing, self.part, self.solid, self.art) = (true, Part::Scene, false, 0);
+            (self.drawing, self.part, self.solid, self.ground, self.art) = (true, Part::Scene, false, false, 0);
             (self.painting, self.title) = (None, 0.0);
             (self.begun, self.veils, self.message) = ([false; 5], [[0.0; 4]; 5], false);
             self.veil = [0.0; 4];
@@ -391,6 +410,21 @@ pub(crate) fn copied(top: bool, bottom: bool, from: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_page_over_a_painting_begins_past_the_grid() {
+        let mut taking = Taking { wanted: Some(Wants { past: 3, ..Wants::default() }), source: 1, ..Taking::new() };
+        let light = (450.0, 32.0);
+        // a town's painting, the grid and the lights on it, then the page
+        let town = [(true, 9, BIG), (true, 3, BIG), (true, 3, SMALL), (true, 0, light), (true, 0, light), (true, 0, BAND), (true, 5, SMALL)];
+        let (scene, begins, frame) = (Some((Part::Scene, false)), Some((Part::Frame, true)), Some((Part::Frame, false)));
+        assert_eq!(parts(&mut taking, &town), [scene, scene, scene, scene, scene, begins, frame]);
+        // the same with a hero in 3D on it, as without the line
+        let hero = [(true, 9, BIG), (true, 3, BIG), (false, 8, BIG), (true, 0, BAND), (true, 5, SMALL)];
+        assert_eq!(parts(&mut taking, &hero)[2..], [scene, begins, frame]);
+        taking.wanted = Some(Wants::default());
+        assert_eq!(parts(&mut taking, &hero)[2..], [scene, begins, frame]);
+    }
 
     const BIG: (f32, f32) = (256.0, 256.0);
     const BAND: (f32, f32) = (444.0, 24.0);

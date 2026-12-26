@@ -448,9 +448,10 @@ pub fn choice() -> Option<Choice> {
 }
 
 /// whether a draw over the split is one of a choice's words, each letter by
-/// itself, 15 pixels high (the arrow at the chosen one is 18, and moves).
+/// itself, 15 pixels high (the arrow at the chosen one is 18, and moves), on
+/// the panel: what a quest asks for shows in a box of its own above that.
 fn is_word(texture: u64, [_, y, width, height]: [f32; 4]) -> bool {
-    texture != 0 && width > 0.0 && (1.0..=16.0).contains(&height) && y < 218.0
+    texture != 0 && width > 0.0 && (1.0..=16.0).contains(&height) && (36.0..218.0).contains(&y)
 }
 
 /// whether it is one whose white panel is left out: it turns light. place is
@@ -482,6 +483,21 @@ pub(crate) fn is_panel(texture: u64, place: impl FnOnce() -> Option<[f32; 4]>) -
 fn round_both([x, y, width, height]: [f32; 4], [left, top, wide, high]: [f32; 4]) -> [f32; 4] {
     let (from_x, from_y) = (x.min(left), y.min(top));
     [from_x, from_y, (x + width).max(left + wide) - from_x, (y + height).max(top + high) - from_y]
+}
+
+/// whether what only adds light after the split covers nothing.
+static LIGHT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// lets what only adds light after the split shine on what the pieces over it
+/// lie on, or has it cover that as everything else does.
+pub fn set_light(shines: bool) {
+    LIGHT.store(shines, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// whether it does so in this picture by now.
+pub(crate) fn shines() -> bool {
+    use std::sync::atomic::Ordering::Relaxed;
+    LIGHT.load(Relaxed) && SPLIT_DONE.load(Relaxed)
 }
 
 /// a draw into the bottom screen while its pieces float, with its first
@@ -542,6 +558,33 @@ pub fn set_hints(texture: Option<u64>, low: bool) {
 /// picture.
 pub(crate) fn dark_hints() -> bool {
     HINTS_LOW.load(std::sync::atomic::Ordering::Relaxed) && parts::message()
+}
+
+/// the texture the frame that pulses around a battle's chosen card is drawn
+/// from, while the pieces cut the cards up: 0, none.
+static GLOW: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// leaves the frame around the chosen card drawn from this texture out while
+/// the pieces float, or not.
+pub fn set_glow(texture: Option<u64>) {
+    GLOW.store(texture.unwrap_or(0), std::sync::atomic::Ordering::Relaxed);
+}
+
+/// whether a draw is a side of that frame: 89 pixels wide and 16 high, or 7
+/// wide and 108 high. the texture holds the rest of a battle's menus too. or a
+/// side of the plain line around the card of whoever acts while an ally is
+/// chosen, 79 wide and 126 high between its top and foot, 2 thick. the cards
+/// are 41 pixels higher while a demon is talked to, and grow to that.
+pub(crate) fn is_glow(texture: u64, place: impl FnOnce() -> Option<[f32; 4]>) -> bool {
+    let frame = GLOW.load(std::sync::atomic::Ordering::Relaxed);
+    if frame == 0 || texture != 0 && texture != frame {
+        return false;
+    }
+    /// how much higher the cards get.
+    const GROWS: f32 = 41.0;
+    let ([wide, thick], [thin, high], off) = if texture == 0 { ([79.0, 2.0], [2.0, 126.0], 0.5) } else { ([89.0, 16.0], [7.0, 108.0], 1.01) };
+    let near = |size: f32, side: f32| (size - side).abs() < off;
+    place().is_some_and(|[_, _, width, height]| near(width, wide) && near(height, thick) || near(width, thin) && height > high - off && height < high + GROWS + off)
 }
 
 /// what a draw is in the row of buttons: a box, left out, or a label, turned
@@ -824,6 +867,9 @@ pub enum Shows {
     /// a battle's target choice: the skill's bar on top and its description,
     /// the top screen showing the target.
     Target,
+    /// a battle's choice of whom in the party an item or a skill is for: the
+    /// party, the chosen one's card lit up.
+    Ally,
     /// a battle's commands coming up, nothing said about them yet.
     Opening,
     /// a battle stopped for something said, a demon to be talked over: what
@@ -838,6 +884,9 @@ pub enum Shows {
     Sound,
     /// the title screen's Load list: the saves, the description and buttons.
     Load,
+    /// a slot with nothing saved in it, there or in the camp menu's saves:
+    /// the same list, no hero on the top screen.
+    Empty,
     /// a level up: the points left, the HP and MP gained, the stat chosen.
     LevelUp,
     /// a level up asking to proceed with the stats: its message on the top
@@ -894,7 +943,7 @@ pub enum Shows {
 
 impl Shows {
     /// every kind of screen.
-    pub const ALL: [Shows; 37] = [
+    pub const ALL: [Shows; 39] = [
         Shows::Naming,
         Shows::Explain,
         Shows::Engage,
@@ -906,12 +955,14 @@ impl Shows {
         Shows::Results,
         Shows::Action,
         Shows::Target,
+        Shows::Ally,
         Shows::Opening,
         Shows::Parley,
         Shows::Effects,
         Shows::Title,
         Shows::Sound,
         Shows::Load,
+        Shows::Empty,
         Shows::LevelUp,
         Shows::LevelAsk,
         Shows::LevelChoice,
@@ -948,12 +999,14 @@ impl Shows {
             Shows::Results => "results",
             Shows::Action => "action",
             Shows::Target => "target",
+            Shows::Ally => "ally",
             Shows::Opening => "opening",
             Shows::Parley => "parley",
             Shows::Effects => "effects",
             Shows::Title => "title",
             Shows::Sound => "sound",
             Shows::Load => "load",
+            Shows::Empty => "empty",
             Shows::LevelUp => "levelup",
             Shows::LevelAsk => "levelask",
             Shows::LevelChoice => "levelchoice",
@@ -984,7 +1037,7 @@ impl Shows {
 
     /// whether it is a step of a battle, its party on the bottom screen.
     pub fn battles(self) -> bool {
-        matches!(self, Shows::Battle | Shows::Action | Shows::Target | Shows::Opening | Shows::Parley | Shows::Effects)
+        matches!(self, Shows::Battle | Shows::Action | Shows::Target | Shows::Ally | Shows::Opening | Shows::Parley | Shows::Effects)
     }
 }
 
@@ -1034,7 +1087,7 @@ mod tests {
         set_split(Some(Split::Bar(45, 163)));
         set_choice(true, true);
         copied(true, false, 0);
-        let draws: [(u64, [f32; 4]); 10] = [
+        let draws: [(u64, [f32; 4]); 11] = [
             (5, [40.0, 100.0, 9.0, 15.0]),
             (0, [0.0, 45.0, 320.0, 118.0]),
             (0, [0.0, 42.0, 320.0, 3.0]),
@@ -1045,10 +1098,11 @@ mod tests {
             (5, [65.0, 83.0, 9.0, 15.0]),
             (5, [140.0, 83.0, 9.0, 15.0]),
             (5, [65.0, 110.0, 9.0, 15.0]),
+            (5, [170.0, 5.0, 7.0, 11.0]),
         ];
         let seen: Vec<[bool; 3]> = draws.iter().map(|&(texture, place)| [split_at(texture, || Some(place)), is_panel(texture, || Some(place)), lifts_word(texture, || Some(place))]).collect();
         let (split, panel, word, other) = ([true, true, false], [false, true, false], [false, false, true], [false; 3]);
-        assert_eq!(seen, [other, split, panel, panel, other, panel, other, word, word, word]);
+        assert_eq!(seen, [other, split, panel, panel, other, panel, other, word, word, word, other]);
         copied(false, true, 0);
         assert_eq!(choice(), Some(Choice { words: [65.0, 83.0, 84.0, 42.0], chosen: Some(77.0) }));
         // the next picture has none
@@ -1057,6 +1111,27 @@ mod tests {
         assert_eq!(choice(), None);
         set_choice(false, true);
         set_split(None);
+    }
+
+    #[test]
+    fn only_the_frame_around_a_card_is_its_glow() {
+        // its sides around the second card, then its number, the mark on the
+        // enemy aimed at and a button, all from the same texture
+        let (sides, others) = ([[76.0, -4.0, 89.0, 16.0], [76.0, 120.0, 89.0, 16.0], [76.0, 12.0, 7.0, 108.0], [158.0, 12.0, 7.0, 108.0]], [[84.0, 42.0, 22.0, 12.0], [118.0, 92.0, 32.0, 16.0], [81.0, 142.0, 46.0, 46.0]]);
+        assert!(!is_glow(7, || panic!("not asked for")));
+        set_glow(Some(7));
+        assert!(sides.iter().all(|&side| is_glow(7, || Some(side))));
+        assert!(!others.iter().any(|&other| is_glow(7, || Some(other))));
+        assert!(!is_glow(8, || Some(sides[0])) && !is_glow(0, || Some(sides[0])) && !is_glow(7, || None));
+        // the sides of a card while a demon is talked to, and on the way there
+        assert!([149.0, 130.0].iter().all(|&height| is_glow(7, || Some([-3.0, 12.0, 7.0, height]))) && !is_glow(7, || Some([-3.0, 12.0, 7.0, 170.0])));
+        // the plain line around the card of whoever acts, and the green on the
+        // card of the ally chosen, a line in a list and the bar
+        assert!([[2.0, 1.0, 79.0, 2.0], [2.0, 129.0, 79.0, 2.0], [2.0, 3.0, 2.0, 126.0], [79.0, 3.0, 2.0, 126.0]].iter().all(|&side| is_glow(0, || Some(side))));
+        assert!(![[82.0, 2.0, 77.0, 128.0], [80.0, 58.0, 158.0, 1.0], [0.0, 148.0, 320.0, 40.0]].iter().any(|&other| is_glow(0, || Some(other))));
+        set_glow(None);
+        assert!(!is_glow(7, || Some(sides[0])));
+        assert!(!is_glow(0, || Some([2.0, 1.0, 79.0, 2.0])));
     }
 
     #[test]

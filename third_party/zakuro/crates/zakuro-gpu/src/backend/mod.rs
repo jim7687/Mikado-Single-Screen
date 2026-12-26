@@ -246,6 +246,9 @@ pub struct HudScene {
     /// it may be a painting with no 3D, which ends at the speech bubble or at
     /// this texture (0, not), see hud::parts::Wants.
     pub painted: u64,
+    /// where it is only a painting, what comes past the draws from this
+    /// texture is the page over it (0, not), see hud::parts::Wants.
+    pub past: u64,
     /// how far past the screen's sides one in 3D goes on, see there.
     pub sides: u32,
 }
@@ -636,8 +639,8 @@ pub fn pieces_placed(top: Viewport, top_w: f32, pieces: &[(HudPiece, f32)], cell
         .flat_map(|&(piece, fade)| {
             let cut = match (piece.rows, piece.fit) {
                 (true, _) => choice.map_or(Vec::new(), |choice| bars(piece, choice)),
-                (_, true) => cells.and_then(|cells| fitted(cells, piece.src)).map(|src| HudPiece { src, ..piece }).into_iter().collect(),
-                _ => vec![piece],
+                (_, true) => cells.and_then(|cells| fitted_beside(cells, piece, pieces)).map(|src| HudPiece { src, ..piece }).into_iter().collect(),
+                _ => vec![under_a_list(piece, pieces, cells)],
             };
             cut.into_iter().map(move |piece| (piece, fade))
         })
@@ -718,6 +721,40 @@ pub fn fitted(cells: &[u32], src: [f32; 4]) -> Option<[f32; 4]> {
     let (x0, y0) = ((x0 as f32 * 2.0 - 1.0).max(x), (y0 as f32 * 2.0 - 1.0).max(y));
     let (x1, y1) = ((x1 as f32 * 2.0 + 3.0).min(x + width), (y1 as f32 * 2.0 + 3.0).min(y + height));
     Some([x0, y0, x1 - x0, y1 - y0])
+}
+
+/// how far down a fitted piece's part is its own, before that of a piece
+/// below it in the same layer begins.
+fn own_part(piece: HudPiece, pieces: &[(HudPiece, f32)]) -> f32 {
+    let [_, y, _, height] = piece.src;
+    let below = pieces.iter().map(|(other, _)| other).filter(|other| !other.fit && !other.rows && other.layer == piece.layer);
+    below.map(|other| other.src[1]).filter(|&top| top > y && top < y + height).fold(y + height, f32::min)
+}
+
+/// what a fitted piece takes: what the two share is its own only when what is
+/// drawn in its part goes on into that (a list of six rows, down to the
+/// commands), not when only something of the other's stands up into it (the
+/// chosen command, which swells).
+fn fitted_beside(cells: &[u32], piece: HudPiece, pieces: &[(HudPiece, f32)]) -> Option<[f32; 4]> {
+    let [x, y, width, height] = piece.src;
+    let ends = own_part(piece, pieces);
+    let own = fitted(cells, [x, y, width, ends - y])?;
+    let goes_on = ends < y + height && own[1] + own[3] >= ends;
+    if goes_on { fitted(cells, piece.src) } else { Some(own) }
+}
+
+/// a piece without what a fitted one above it takes of its part.
+fn under_a_list(piece: HudPiece, pieces: &[(HudPiece, f32)], cells: Option<&[u32]>) -> HudPiece {
+    let [x, y, width, height] = piece.src;
+    let lists = pieces.iter().map(|&(list, _)| list).filter(|list| list.fit && list.layer == piece.layer && list.src[1] < y && list.src[1] + list.src[3] > y);
+    let taken = lists.filter_map(|list| cells.and_then(|cells| fitted_beside(cells, list, pieces)).filter(|src| src[1] + src[3] > y).map(|_| list.src[1] + list.src[3]));
+    let top = taken.fold(y, f32::max).min(y + height);
+    if top == y {
+        return piece;
+    }
+    // it stays where it is: only its head goes
+    let down = (top - y) * (1.0 - piece.align[1]) * piece.scale;
+    HudPiece { src: [x, top, width, y + height - top], offset: [piece.offset[0], piece.offset[1] + down], ..piece }
 }
 
 /// [MIKADO] HUD: sets the minimap's part of the bottom screen, x and y from
@@ -1231,6 +1268,26 @@ mod tests {
         let src = [0.0, 39.0, 320.0, 92.0];
         assert_eq!(fitted(&cells, src), Some([0.0, 41.0, 165.0, 50.0]), "the list with a pixel round it");
         assert_eq!(fitted(&vec![0; 600], src), None, "nothing there");
+    }
+
+    #[test]
+    fn a_list_takes_the_head_of_the_commands_only_when_it_reaches_them() {
+        let list = HudPiece { src: [0.0, 39.0, 320.0, 103.0], layer: 2, fit: true, ..HudPiece::default() };
+        let commands = HudPiece { src: [0.0, 133.0, 320.0, 55.0], layer: 2, align: [1.0, 1.0], ..HudPiece::default() };
+        let pieces = [(list, 1.0), (commands, 1.0)];
+        let drawn = |rows: std::ops::Range<u32>| {
+            let mut cells = vec![0u32; 160 * 120 / 32];
+            // the rows, and the chosen command standing up a little
+            for y in rows.chain(140..180) {
+                let cell = ((y / 2) * 160 + 40) as usize;
+                cells[cell >> 5] |= 1 << (cell & 31);
+            }
+            cells
+        };
+        let shows = |cells: &[u32]| (fitted_beside(cells, list, &pieces).map(|src| [src[1], src[1] + src[3]]), under_a_list(commands, &pieces, Some(cells)).src);
+        assert_eq!(shows(&drawn(0..0)), (None, commands.src), "no list");
+        assert_eq!(shows(&drawn(60..124)), (Some([59.0, 125.0]), commands.src), "a list of four");
+        assert_eq!(shows(&drawn(42..142)), (Some([41.0, 142.0]), [0.0, 142.0, 320.0, 46.0]), "a list of six");
     }
 
     #[test]

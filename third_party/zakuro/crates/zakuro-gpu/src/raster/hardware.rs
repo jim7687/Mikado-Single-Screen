@@ -4283,7 +4283,12 @@ impl Hardware {
         // [MIKADO] HUD: drawing the bottom screen while its pieces float,
         // alpha adds up what covers each pixel: added, one and one minus the
         // source's alpha
-        let blend = blend.map(|blend| if self.covering { (blend & 0x00FF_0007) | (1 << 24) | (7 << 28) } else { blend });
+        let blend = blend.map(|blend| match self.covering {
+            // it covers nothing where it only adds light, see hud::set_light
+            true if (blend >> 20) & 0xF == 1 && crate::hud::shines() => (blend & 0x00FF_0007) | (1 << 28),
+            true => (blend & 0x00FF_0007) | (1 << 24) | (7 << 28),
+            false => blend,
+        });
         let mut logic_op = LogicOp::read(r);
         let mut color_mask = color_mask;
         if !self.logic_ops {

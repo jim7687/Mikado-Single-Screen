@@ -47,6 +47,12 @@ pub struct HudLayouts {
     /// the texture each kind's row of buttons is drawn from, shown as plain
     /// hints, a line `<kind> hints <texture>`, see hud::set_hints.
     pub hints: std::collections::HashMap<Shows, u64>,
+    /// the texture of the frame around a battle's chosen card, left out, a
+    /// line `<kind> glow <texture>`, see hud::set_glow.
+    pub glows: std::collections::HashMap<Shows, u64>,
+    /// the kinds whose light after the split shines on what is under it, a
+    /// line `<kind> over <top> <bottom> light`, see hud::set_light.
+    pub lights: Vec<Shows>,
     /// how the top screen's scene shows behind each kind whose top screen is
     /// taken apart and laid out anew, a line `<kind> scene ...`: its pieces
     /// can then be the top screen's too, `<kind> top|frame|art|text|speech ...`.
@@ -102,9 +108,17 @@ impl HudLayouts {
                 ["over", "list"] => {
                     layouts.splits.insert(shows, Split::List);
                 }
-                ["over", top, bottom] => {
+                ["over", top, bottom] | ["over", top, bottom, "light"] => {
+                    if words.len() == 4 {
+                        layouts.lights.push(shows);
+                    }
                     if let Some((top, bottom)) = top.parse().ok().zip(bottom.parse().ok()) {
                         layouts.splits.insert(shows, Split::Bar(top, bottom));
+                    }
+                }
+                ["glow", texture] => {
+                    if let Ok(texture) = u64::from_str_radix(texture, 16) {
+                        layouts.glows.insert(shows, texture);
                     }
                 }
                 ["hints", ref textures @ ..] => {
@@ -113,6 +127,11 @@ impl HudLayouts {
                     }
                 }
                 ["scene", ref words @ ..] => {
+                    let past = words.iter().position(|&word| word == "past");
+                    let (words, past) = match past {
+                        Some(at) => (&words[..at], words.get(at + 1).and_then(|word| u64::from_str_radix(word, 16).ok()).unwrap_or(0)),
+                        None => (words, 0),
+                    };
                     let (numbers, painted, sides) = match words.iter().position(|&word| word == "painted") {
                         Some(at) => (&words[..at], words.get(at + 1).and_then(|word| u64::from_str_radix(word, 16).ok()).unwrap_or(0), words.get(at + 2).and_then(|word| word.parse().ok()).unwrap_or(0)),
                         None => (words, 0, 0),
@@ -125,6 +144,7 @@ impl HudLayouts {
                         blur: number(2, 0.0).clamp(0.0, 40.0),
                         shade: [number(3, 0.0).clamp(0.0, 1.0), number(4, 200.0).clamp(1.0, 400.0)],
                         painted,
+                        past,
                         sides,
                     });
                 }
@@ -192,6 +212,8 @@ pub enum HudMark {
     /// a shop's goods listed; a choice to make without them is no part of
     /// the shop's list any more, even while that still slides out.
     Goods,
+    /// the list of quests, wherever it opens.
+    Quests,
     /// a battle's commands all there, for one to be picked; before that they
     /// are still coming up.
     Ready,
@@ -221,6 +243,7 @@ impl HudModes {
                     "titlemenu" => HudMark::TitleMenu,
                     "plain" => HudMark::Plain,
                     "goods" => HudMark::Goods,
+                    "quests" => HudMark::Quests,
                     "ready" => HudMark::Ready,
                     "info" => HudMark::Info,
                     name => HudMark::Screen(Shows::from_name(name)?),
@@ -271,6 +294,7 @@ impl HudModes {
             Shows::NewSkill if screen(Shows::Raised) => Shows::Raised,
             // the title screen's Load list (its routines also run in the camp
             // menu)
+            Shows::Title if screen(Shows::Load) && screen(Shows::Empty) => Shows::Empty,
             Shows::Title if screen(Shows::Load) => Shows::Load,
             // its Audio Settings, opened over the title's menu
             Shows::Title if screen(Shows::Sound) => Shows::Sound,
@@ -280,6 +304,8 @@ impl HudModes {
             // a shop's arms and armour, the top screen showing who would wear
             // them as the camp menu's equipment does
             Shows::Shop if screen(Shows::Demon) => Shows::Equip,
+            // the quests where they are given, laid out as the camp menu's
+            Shows::Other if marked(HudMark::Quests) => Shows::Quest,
             Shows::Shop if screen(Shows::Talk) && ruled(HudMark::Goods) && !marked(HudMark::Goods) => Shows::Talk,
             Shows::Title if ruled(HudMark::TitleMenu) && !marked(HudMark::TitleMenu) => Shows::Intro,
             // the camp menu's skills and status, the top screen showing a
@@ -289,6 +315,8 @@ impl HudModes {
             Shows::Menu if marked(HudMark::Plain) => Shows::Menu,
             Shows::Menu if screen(Shows::Skills) => Shows::Skills,
             Shows::Menu if screen(Shows::Status) => Shows::Status,
+            // its saves, whose slots are drawn as its equipment is
+            Shows::Menu if screen(Shows::Equip) && screen(Shows::Empty) => Shows::Empty,
             Shows::Menu if screen(Shows::Equip) => Shows::Equip,
             Shows::Menu if screen(Shows::Demon) => Shows::Status,
             Shows::Menu if screen(Shows::Quest) => Shows::Quest,
@@ -297,6 +325,8 @@ impl HudModes {
             // with it open, it may be choosing a target, or not be there yet
             Shows::Battle if screen(Shows::Parley) => Shows::Parley,
             Shows::Battle if screen(Shows::Effects) => Shows::Effects,
+            // choosing whom of the party something is for
+            Shows::Battle if screen(Shows::Ally) => Shows::Ally,
             // a level up's page opening or going, its list not on the bottom
             // screen: nothing of that, as for a demon's
             Shows::Battle if screen(Shows::Demon) && ruled(HudMark::Commands) && !marked(HudMark::Commands) => Shows::Raised,
@@ -350,6 +380,10 @@ pub struct HudPlan {
     /// they lie where the game's window for its own messages goes.
     pub hints: Option<u64>,
     pub hints_low: bool,
+    /// the texture of the frame around a battle's chosen card, left out.
+    pub glow: Option<u64>,
+    /// what only adds light after the split shines on what is under it.
+    pub light: bool,
 }
 
 impl HudPlan {
@@ -357,7 +391,7 @@ impl HudPlan {
     pub fn parts(&self) -> Option<Wants> {
         let any = |source: PieceSource| self.pieces.iter().any(|piece| piece.source == source);
         let in_place = self.pieces.iter().any(|piece| piece.source == PieceSource::Speech && piece.wide);
-        self.scene.map(|scene| Wants { art: any(PieceSource::Art), speech: if any(PieceSource::Speech) { self.speech } else { 0 }, painted: scene.painted, tail: in_place, sides: scene.sides })
+        self.scene.map(|scene| Wants { art: any(PieceSource::Art), speech: if any(PieceSource::Speech) { self.speech } else { 0 }, painted: scene.painted, past: scene.past, tail: in_place, sides: scene.sides })
     }
 
     /// the pieces along the foot of the window put above the game's own line
@@ -418,6 +452,8 @@ impl HudLayouts {
             speech: self.speech,
             hints: self.hints.get(&shows).copied().filter(|_| float),
             hints_low: scene.is_some() && low.is_some(),
+            glow: self.glows.get(&shows).copied().filter(|_| float),
+            light: float && self.lights.contains(&shows),
             split: !whole && self.split.contains(&shows),
             hide,
             key: self.keys.get(&shows).copied().filter(|_| float),
@@ -504,10 +540,19 @@ mod tests {
     }
 
     #[test]
+    fn a_page_past_a_texture_and_a_light_over_the_split_are_read() {
+        let layouts = HudLayouts::parse("quest scene 0 0.8 0 past 2C\nquest frame 0 0 400 81 0 0 0 0 1 wide\nally 0 0 10 10 0 0 0 0 1 over\nally over 148 188 light\nbattle 0 0 10 10 0 0 0 0 1 over\nbattle over 148 188\n");
+        let plan = |shows| layouts.plan(shows, false, true, true, [0.0; 4]);
+        assert_eq!(plan(Shows::Quest).parts(), Some(Wants { past: 0x2C, ..Wants::default() }));
+        assert_eq!(plan(Shows::Quest).scene.map(|scene| scene.bright), Some(0.8));
+        assert_eq!([Shows::Ally, Shows::Battle].map(|shows| (plan(shows).over, plan(shows).light)), [(Some(Split::Bar(148, 188)), true), (Some(Split::Bar(148, 188)), false)]);
+    }
+
+    #[test]
     fn a_kind_with_a_scene_lays_the_top_screen_out_too() {
         let layouts = HudLayouts::parse("speech 4A\nquest scene 10 0.8 6 0.5 120 painted E7\nquest top 390 0 400 238 1 0.5 -4 0 0.6\nquest frame 0 0 400 24 0 0 0 0 1 wide\nquest 0 0 320 188 0 0 0 0 0.556 clear\nmenu top 0 0 10 10 0 0 0 0 1\nmenu 0 0 320 240 0.5 0 0 22 0.88\nstatus scene\nstatus art 0 0 400 240 1 0 0 0 1\nstatus speech 0 0 400 240 1 1 0 0 0.6\n");
         let plan = layouts.plan(Shows::Quest, false, true, true, [0.0; 4]);
-        assert_eq!(plan.scene, Some(HudScene { shift: 10.0, bright: 0.8, blur: 6.0, shade: [0.5, 120.0], painted: 0xE7, sides: 0 }));
+        assert_eq!(plan.scene, Some(HudScene { shift: 10.0, bright: 0.8, blur: 6.0, shade: [0.5, 120.0], painted: 0xE7, past: 0, sides: 0 }));
         assert_eq!(plan.parts(), Some(Wants { painted: 0xE7, ..Wants::default() }));
         assert_eq!(plan.pieces.iter().map(|piece| piece.source).collect::<Vec<_>>(), [PieceSource::Top, PieceSource::Frame, PieceSource::Bottom, PieceSource::Message], "the game's own message over the page unasked");
         assert_eq!(plan.pieces[0].src, [390.0, 0.0, 10.0, 238.0], "kept inside the top screen, wider than the bottom one");
@@ -515,7 +560,7 @@ mod tests {
         let menu = layouts.plan(Shows::Menu, false, true, true, [0.0; 4]);
         assert!(menu.scene.is_none() && menu.parts().is_none() && menu.pieces.len() == 1, "no piece of the top screen without its scene");
         let status = layouts.plan(Shows::Status, false, true, true, [0.0; 4]);
-        assert_eq!(status.scene, Some(HudScene { shift: 0.0, bright: 1.0, blur: 0.0, shade: [0.0, 200.0], painted: 0, sides: 0 }));
+        assert_eq!(status.scene, Some(HudScene { shift: 0.0, bright: 1.0, blur: 0.0, shade: [0.0, 200.0], painted: 0, past: 0, sides: 0 }));
         assert_eq!(status.parts(), Some(Wants { art: true, speech: 0x4A, ..Wants::default() }), "its art apart, and what is said");
         let other = layouts.plan(Shows::Quest, false, true, false, [0.0; 4]);
         assert!(other.scene.is_none() && other.pieces.len() == 1, "only in the HUD layout");

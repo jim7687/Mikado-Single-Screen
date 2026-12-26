@@ -622,7 +622,9 @@ impl App {
                         (input.circle_x, input.circle_y) = (x, y);
                     }
                 }
+                let choosing = self.choosing_ally();
                 if let Some(game) = &mut self.game {
+                    let input = self.hud.upright.turned(input, choosing);
                     game.system.set_input(touched_by_button(input, &self.hud.modes));
                 }
             }
@@ -1618,6 +1620,7 @@ impl App {
         zakuro_gpu::hud::set_key(plan.key.map(|(colour, _)| colour));
         zakuro_gpu::hud::set_key_band(plan.key.and_then(|(_, band)| band));
         zakuro_gpu::hud::set_split(plan.over);
+        zakuro_gpu::hud::set_light(plan.light);
         // a choice to make on bars of its own, rather than its white panel
         let rows = plan.pieces.iter().find(|piece| piece.rows);
         zakuro_gpu::hud::set_choice(rows.is_some(), rows.is_some_and(|piece| piece.plate));
@@ -1626,6 +1629,14 @@ impl App {
         // the top screen laid out anew too, taken apart into its parts
         zakuro_gpu::hud::parts::want(plan.parts());
         zakuro_gpu::hud::set_hints(plan.hints, plan.hints_low);
+        zakuro_gpu::hud::set_glow(plan.glow);
+    }
+
+    /// [MIKADO] HUD: whether whom of the party something is for is being
+    /// chosen, on the single screen with its cards in a column.
+    fn choosing_ally(&self) -> bool {
+        self.layout == Screens::Hud && self.active.hud_auto && !self.hud.whole && self.hud.showing == Some(zakuro_gpu::hud::Shows::Ally)
+            && stacked(&self.hud.layouts.pieces(zakuro_gpu::hud::Shows::Ally))
     }
 
     /// [MIKADO] HUD: lays the bottom screen out by what a new picture of it
@@ -2478,10 +2489,14 @@ impl App {
 
     /// runs one frame of the game.
     fn emulate(&mut self) {
+        let choosing = self.choosing_ally();
         let Some(game) = &mut self.game else { return };
         let input = match &mut game.replay {
             Some(replay) => replay.input(game.frame),
-            None => touched_by_button(self.gamepads.apply(self.keyboard.state()), &self.hud.modes),
+            None => {
+                let input = self.hud.upright.turned(self.gamepads.apply(self.keyboard.state()), choosing);
+                touched_by_button(input, &self.hud.modes)
+            }
         };
         game.frame += 1;
         if let Some(recorder) = &mut game.recorder {
@@ -2981,6 +2996,36 @@ mod tests {
     }
 
     #[test]
+    fn up_and_down_choose_whom_of_the_party_something_is_for() {
+        use zakuro_core::services::hid::{InputState, PadState};
+        let held = |buttons| InputState { buttons, ..InputState::default() };
+        let leaning = |circle_x, circle_y| InputState { circle_x, circle_y, ..InputState::default() };
+        let row = HudLayouts::parse(HUD_LAYOUTS);
+        assert!(!stacked(&row.pieces(zakuro_gpu::hud::Shows::Ally)), "a row, as on the console");
+        let column = HudLayouts::parse("ally 3 2 76 37 0 0 4 52 0.9 under\nally 82 2 76 37 0 0 4 86 0.9 under\n");
+        assert!(stacked(&column.pieces(zakuro_gpu::hud::Shows::Ally)));
+        let mut upright = Upright::default();
+        for input in [held(PadState::UP), held(PadState::DOWN | PadState::A), leaning(0.2, -1.0)] {
+            assert_eq!(upright.turned(input, false), input, "nothing changes anywhere else");
+        }
+        upright.turned(held(PadState::A), true);
+        assert_eq!(upright.turned(held(PadState::UP), true), held(PadState::LEFT));
+        assert_eq!(upright.turned(held(PadState::DOWN | PadState::A), true), held(PadState::RIGHT | PadState::A));
+        assert_eq!(upright.turned(held(PadState::LEFT), true), held(PadState::LEFT));
+        assert_eq!(upright.turned(leaning(0.2, 1.0), true), leaning(-1.0, 0.0));
+        assert_eq!(upright.turned(leaning(0.0, -0.8), true), leaning(0.8, 0.0));
+        assert_eq!(upright.turned(leaning(1.0, 0.3), true), leaning(1.0, 0.3));
+        // held while the choice ends, then while the next one begins
+        assert_eq!(upright.turned(held(PadState::DOWN), false), held(PadState::empty()));
+        assert_eq!(upright.turned(held(PadState::empty()), false), held(PadState::empty()));
+        assert_eq!(upright.turned(held(PadState::DOWN), false), held(PadState::DOWN));
+        assert_eq!(upright.turned(held(PadState::DOWN), true), held(PadState::empty()));
+        assert_eq!(upright.turned(leaning(0.0, 1.0), true), leaning(0.0, 0.0));
+        upright.turned(held(PadState::empty()), true);
+        assert_eq!(upright.turned(held(PadState::DOWN), true), held(PadState::RIGHT));
+    }
+
+    #[test]
     fn a_touches_the_gauntlet_while_it_asks_to_be_touched() {
         use zakuro_core::services::hid::{InputState, PadState};
         let held = |buttons| InputState { buttons, ..InputState::default() };
@@ -3013,6 +3058,52 @@ fn touched_while(mut input: zakuro_core::services::hid::InputState, up: impl FnO
     input
 }
 
+/// whether a layout has the party's cards, its first pieces, one under the
+/// other rather than in a row.
+fn stacked(pieces: &[zakuro_gpu::HudPiece]) -> bool {
+    matches!(pieces, [first, second, ..] if first.align == second.align && first.offset[1] != second.offset[1])
+}
+
+/// [MIKADO] HUD: whom of the party something is for is chosen among cards in
+/// a row on the console, by left and right; where the layout has them in a
+/// column, up and down go to the one before and after (left and right still
+/// do).
+#[derive(Default)]
+struct Upright {
+    choosing: bool,
+    /// a direction held since the choice began or ended, which counts for
+    /// neither side of that until it is let go.
+    held: bool,
+}
+
+impl Upright {
+    /// the input the game gets, `choosing` while the column shows.
+    fn turned(&mut self, mut input: zakuro_core::services::hid::InputState, choosing: bool) -> zakuro_core::services::hid::InputState {
+        use zakuro_core::services::hid::PadState;
+        let upright = PadState::UP | PadState::DOWN;
+        let leans = input.circle_y != 0.0 && input.circle_y.abs() >= input.circle_x.abs();
+        let held = leans || input.buttons.intersects(upright);
+        if std::mem::replace(&mut self.choosing, choosing) != choosing {
+            self.held = held;
+        }
+        self.held &= held;
+        if !choosing && !self.held {
+            return input;
+        }
+        let (up, down) = (input.buttons.contains(PadState::UP), input.buttons.contains(PadState::DOWN));
+        input.buttons.remove(upright);
+        if !self.held {
+            input.buttons.set(PadState::LEFT, input.buttons.contains(PadState::LEFT) || up);
+            input.buttons.set(PadState::RIGHT, input.buttons.contains(PadState::RIGHT) || down);
+        }
+        if leans {
+            input.circle_x = if self.held { 0.0 } else { -input.circle_y };
+            input.circle_y = 0.0;
+        }
+        input
+    }
+}
+
 /// [MIKADO] HUD: what the single-screen layout knows of the bottom screen,
 /// see follow_bottom_screen.
 #[derive(Default)]
@@ -3027,6 +3118,8 @@ struct Hud {
     manual: Option<Option<zakuro_gpu::hud::Shows>>,
     /// the whole bottom screen, as F7 asked, rather than the layout.
     whole: bool,
+    /// up and down choose among the party while its cards stand in a column.
+    upright: Upright,
     /// the bottom screen shows next to nothing, so it hides.
     blank: bool,
     /// the layout hides the bottom screen (a line `<kind> hide`).
@@ -3131,7 +3224,9 @@ const HUD_LAYOUTS: &str = "\
 #                  floating pieces, in the rows from top to bottom only if they are given
 #   <kind> over <top> <bottom>  splits its bottom screen at a menu the game draws over its own
 #                  pictures, which starts with a plain bar as wide as the screen in the rows from top
-#                  to bottom; `over list` at the first row of a list of places instead
+#                  to bottom; `over list` at the first row of a list of places instead. with `light`
+#                  after the rows what only adds light from there on covers nothing: it shines on what
+#                  the piece lies over
 #   <kind> backdrop <texture>...  more textures left out while the kind's pieces float: the
 #                  panels its menu is drawn on, which over the scene only box it in; - stands for
 #                  the draws with no texture, fill for the plain areas all across the screen a
@@ -3139,17 +3234,22 @@ const HUD_LAYOUTS: &str = "\
 #   <kind> hints <texture>  the row of buttons along the bottom, drawn from the texture, as plain
 #                  hints: their boxes left out, the empty ones too, their labels light, or as dark
 #                  as the game's own where they lie on its message window
+#   <kind> glow <texture>  the frame drawn from the texture that pulses around a battle's chosen card,
+#                  left out, and the plain line around whoever acts: a card cut into pieces only
+#                  shows slivers of them
 #   <kind> lift <texture>...  the near-black text drawn from these textures (the game's font)
 #                  turns light while its pieces float, readable over a dark scene with the grey
 #                  backdrop it was drawn for left out; coloured text stays as it is
-#   <kind> scene <shift> <bright> <blur> [<shade> <reach>] [painted <texture> [<sides>]]
+#   <kind> scene <shift> <bright> <blur> [<shade> <reach>] [painted <texture> [<sides>] | past <texture>]
 #                  the top screen laid out anew as well: its scene (the room, the shop) goes all
 #                  over the window, <shift> pixels further to the right, <bright> times as bright,
 #                  blurred by <blur> pixels, its left edge darker by <shade> as far as <reach>; and
 #                  what the game draws over the scene only shows where these pieces put it. a scene
 #                  painted flat (a shop) ends at the speech bubble, at a message or at the first
 #                  draw from the texture given; one built in 3D goes on for <sides> pixels past the
-#                  sides of the screen. where a scene ends, it is mirrored
+#                  sides of the screen. where a scene ends, it is mirrored.
+#                  past a texture (the grid a menu lies on), what comes after that is the
+#                  page's where the scene is only a painting, a town's; over 3D nothing changes
 #   <kind> top|frame|art|text|speech|message <x> <y> <width> <height> ... <scale> [words]
 #                  a piece of the top screen (of its 400x240 pixels): all over its scene (top); on a
 #                  page with a demon's art its sheet and bands (frame), the art, what else is on it
@@ -3161,8 +3261,8 @@ const HUD_LAYOUTS: &str = "\
 #   backdrop <texture>  a texture of the bottom screen's backdrops (F12 writes each
 #                  picture's draws and textures to config\\hud_captures)
 # a kind with no line shows the whole bottom screen in a corner, as F7 / L3 does. The kinds, which
-# config\\hud_modes.txt tells apart: map maploading bigmap menu apps skills status quest equip
-# cathedral demon fusing shop place talk explain battle opening action target parley effects results
+# config\\hud_modes.txt tells apart: map maploading bigmap menu empty apps skills status quest equip
+# cathedral demon fusing shop place talk explain battle opening action target ally parley effects results
 # levelup levelask levelchoice points raised newskill whisper title intro load sound naming engage
 # other
 # the bottom screen's cloudy backdrop, on the field, in menus and on the title screen (its texture
@@ -3193,67 +3293,94 @@ apps    solid
 # read over the scene with its backdrop left out
 other   0 0 320 240     0.5 0   0 22     0.8    plate
 other   hints 955D7158A86EF9A9
-# a battle, kept low and small so the demons stay in view: the party down the middle of the left
-# edge (clear of the game's skill banner and enemy names) all through it, each one's HP panel with
-# its portrait beside it. the game draws its menus over the portraits, from a grey bar the commands
+# a battle, kept low and small so the demons stay in view: the party in a row along the foot, under
+# the demons' feet and the enemy names, all through it, each one's HP panel with its portrait beside
+# it (one under the other, up and down choose an ally instead of left and right). the game draws its menus over the portraits, from a grey bar the commands
 # lie on (left out, the buttons floating by themselves; only its rows: the description box's stripes
 # have the same grey), so the party is what is drawn under that and the menus what is drawn over it
-action  3   2 76 37      0 0     4 52    0.9    under
-action  82  2 76 37      0 0     4 86    0.9    under
-action  161 2 76 37      0 0     4 120   0.9    under
-action  240 2 76 37      0 0     4 154   0.9    under
-action  3   39 77 92     0 0     74 52   0.362  under
-action  82  39 77 92     0 0     74 86   0.362  under
-action  161 39 77 92     0 0     74 120  0.362  under
-action  240 39 77 92     0 0     74 154  0.362  under
+action  3 2 76 37       0.5 1  -155.0 -1    0.85   under
+action  82 2 76 37      0.5 1  -60.6 -1     0.85   under
+action  161 2 76 37     0.5 1  33.8 -1      0.85   under
+action  240 2 76 37     0.5 1  128.2 -1     0.85   under
+action  3 39 77 92      0.5 1  -109.1 -1    0.342  under
+action  82 39 77 92     0.5 1  -14.7 -1     0.342  under
+action  161 39 77 92    0.5 1  79.8 -1      0.342  under
+action  240 39 77 92    0.5 1  174.2 -1     0.342  under
 action  key BDBEBD 148 188
 action  over 148 188
-# the commands coming up at the bottom right, the skill list over them (next to whoever acts, which
+action  glow 0C217706F1577E5A
+# the commands coming up at the right above the party, the skill list over them (next to whoever acts, which
 # the fitted piece follows)
-opening 3   2 76 37      0 0     4 52    0.9    under
-opening 82  2 76 37      0 0     4 86    0.9    under
-opening 161 2 76 37      0 0     4 120   0.9    under
-opening 240 2 76 37      0 0     4 154   0.9    under
-opening 3   39 77 92     0 0     74 52   0.362  under
-opening 82  39 77 92     0 0     74 86   0.362  under
-opening 161 39 77 92     0 0     74 120  0.362  under
-opening 240 39 77 92     0 0     74 154  0.362  under
-opening 0 133 320 55    1 1     -4 -4    0.45   over
-opening 0 39 320 92     1 1     -4 -33   0.8    over fit
+opening 3 2 76 37       0.5 1  -155.0 -1    0.85   under
+opening 82 2 76 37      0.5 1  -60.6 -1     0.85   under
+opening 161 2 76 37     0.5 1  33.8 -1      0.85   under
+opening 240 2 76 37     0.5 1  128.2 -1     0.85   under
+opening 3 39 77 92      0.5 1  -109.1 -1    0.342  under
+opening 82 39 77 92     0.5 1  -14.7 -1     0.342  under
+opening 161 39 77 92    0.5 1  79.8 -1      0.342  under
+opening 240 39 77 92    0.5 1  174.2 -1     0.342  under
+opening 0 133 320 55    1 1    -4 -38       0.45   over
+opening 0 39 320 103    1 1    -4 -67       0.8    over fit
 opening key BDBEBD 148 188
 opening over 148 188
-# and there: what the highlighted command or skill does along the bottom, and what else the buttons
-# do, at the bottom left
-battle  3   2 76 37      0 0     4 52    0.9    under
-battle  82  2 76 37      0 0     4 86    0.9    under
-battle  161 2 76 37      0 0     4 120   0.9    under
-battle  240 2 76 37      0 0     4 154   0.9    under
-battle  3   39 77 92     0 0     74 52   0.362  under
-battle  82  39 77 92     0 0     74 86   0.362  under
-battle  161 39 77 92     0 0     74 120  0.362  under
-battle  240 39 77 92     0 0     74 154  0.362  under
-battle  0 133 320 55    1 1     -4 -4    0.45   over
-battle  0 39 320 92     1 1     -4 -33   0.8    over fit
-battle  4 189 312 33    1 1     -152 -4  0.5
-battle  53 221 54 19    0 1     4 -4     0.7
-battle  160 221 53 19   0 1     44 -4    0.7
+opening glow 0C217706F1577E5A
+# and there: what the highlighted command or skill does beside them, and what else the buttons do, at
+# the left
+battle  3 2 76 37       0.5 1  -155.0 -1    0.85   under
+battle  82 2 76 37      0.5 1  -60.6 -1     0.85   under
+battle  161 2 76 37     0.5 1  33.8 -1      0.85   under
+battle  240 2 76 37     0.5 1  128.2 -1     0.85   under
+battle  3 39 77 92      0.5 1  -109.1 -1    0.342  under
+battle  82 39 77 92     0.5 1  -14.7 -1     0.342  under
+battle  161 39 77 92    0.5 1  79.8 -1      0.342  under
+battle  240 39 77 92    0.5 1  174.2 -1     0.342  under
+battle  0 133 320 55    1 1    -4 -38       0.45   over
+battle  0 39 320 103    1 1    -4 -67       0.8    over fit
+battle  4 189 312 33    1 1    -150 -38     0.5
+battle  53 221 54 19    0 1    8 -40        0.7
+battle  160 221 53 19   0 1    48 -40       0.7
 battle  hints 955D7158A86EF9A9
 battle  key BDBEBD 148 188
 battle  over 148 188
+battle  glow 0C217706F1577E5A
 # the target choice: the top screen shows the target, its line and name, so only the skill's bar on
-# top and, where it was, what it does
-target  3   2 76 37      0 0     4 52    0.9    under
-target  82  2 76 37      0 0     4 86    0.9    under
-target  161 2 76 37      0 0     4 120   0.9    under
-target  240 2 76 37      0 0     4 154   0.9    under
-target  3   39 77 92     0 0     74 52   0.362  under
-target  82  39 77 92     0 0     74 86   0.362  under
-target  161 39 77 92     0 0     74 120  0.362  under
-target  240 39 77 92     0 0     74 154  0.362  under
+# top and what it does right under it
+target  3 2 76 37       0.5 1  -155.0 -1    0.85   under
+target  82 2 76 37      0.5 1  -60.6 -1     0.85   under
+target  161 2 76 37     0.5 1  33.8 -1      0.85   under
+target  240 2 76 37     0.5 1  128.2 -1     0.85   under
+target  3 39 77 92      0.5 1  -109.1 -1    0.342  under
+target  82 39 77 92     0.5 1  -14.7 -1     0.342  under
+target  161 39 77 92    0.5 1  79.8 -1      0.342  under
+target  240 39 77 92    0.5 1  174.2 -1     0.342  under
 target  30 29 260 20    0.5 0   0 4      0.94   over
-target  4 189 312 33    1 1     -152 -4  0.5
+target  4 189 312 33    0.5 0  0 26         0.5
 target  key BDBEBD 148 188
 target  over 148 188
+target  glow 0C217706F1577E5A
+# whom of the party an item or a skill is for: the party, the chosen one's card green, as the game
+# lights it up (its frame left out), and what it does: its light is drawn after the commands' bar
+ally    3 2 76 37       0.5 1  -155.0 -1    0.85   under
+ally    82 2 76 37      0.5 1  -60.6 -1     0.85   under
+ally    161 2 76 37     0.5 1  33.8 -1      0.85   under
+ally    240 2 76 37     0.5 1  128.2 -1     0.85   under
+ally    3 39 77 92      0.5 1  -109.1 -1    0.342  under
+ally    82 39 77 92     0.5 1  -14.7 -1     0.342  under
+ally    161 39 77 92    0.5 1  79.8 -1      0.342  under
+ally    240 39 77 92    0.5 1  174.2 -1     0.342  under
+ally    3 2 76 37       0.5 1  -155.0 -1    0.85   over
+ally    82 2 76 37      0.5 1  -60.6 -1     0.85   over
+ally    161 2 76 37     0.5 1  33.8 -1      0.85   over
+ally    240 2 76 37     0.5 1  128.2 -1     0.85   over
+ally    3 39 77 92      0.5 1  -109.1 -1    0.342  over
+ally    82 39 77 92     0.5 1  -14.7 -1     0.342  over
+ally    161 39 77 92    0.5 1  79.8 -1      0.342  over
+ally    240 39 77 92    0.5 1  174.2 -1     0.342  over
+ally    0 133 320 55    1 1    -4 -38       0.45   over
+ally    4 189 312 33    1 1    -150 -38     0.5
+ally    key BDBEBD 148 188
+ally    over 148 188 light
+ally    glow 0C217706F1577E5A
 # a demon talked over, or anything said in a battle: the party up out of the speech bubble's way, and
 # what to answer above it at the right, a bar for each as on the field
 parley  3 2 76 37              0 0    4 24       0.9    under
@@ -3265,10 +3392,12 @@ parley  82 39 77 92            0 0    74 58      0.362  under
 parley  161 39 77 92           0 0    74 92      0.362  under
 parley  240 39 77 92           0 0    74 126     0.362  under
 parley  over 45 163
+parley  glow 0C217706F1577E5A
 parley  0 42 320 124           1 1    0 -84      0.75   over rows plate
 # who is under what effect: all of it on the top screen
 effects hide
-# the game explaining something in a window of its own, in a battle or anywhere else: nothing over it
+# the game explaining something in a window of its own, in a battle or anywhere else: nothing over it,
+# nor over the list of relics found
 explain hide
 # a page about one demon: its name on the band across the top, its art at the right in full, and in
 # a column left of it its level, HP and MP, what it resists, its five stats side by side (under each
@@ -3293,8 +3422,9 @@ demon   text   0 179 57 15.8   0 0    169.8 67.5 0.6
 demon   0 0 320 221            0 0    4 79.5     0.625  clear
 demon   0 221 320 19           0 0    4 221      0.7    clear
 demon   speech 0 0 400 240     1 1    0 0        0.66
-# the camp menu's skills, and its status and stock
-skills  scene 0 1 0
+# the camp menu's skills, and its status and stock: over a town's painting too, with no 3D in it, the
+# page is what comes past the grid
+skills  scene 0 1 0 past 2C6B92B0F090CA8A
 skills  hints 955D7158A86EF9A9
 skills  frame  0 0 400 219     0 0    0 0        1      wide
 skills  frame  100 219 60 17   0 0    0 0        1      band
@@ -3312,7 +3442,7 @@ skills  text   0 179 57 15.8   0 0    169.8 67.5 0.6
 skills  0 0 320 221            0 0    4 79.5     0.625  clear
 skills  0 221 320 19           0 0    4 221      0.7    clear
 skills  speech 0 0 400 240     1 1    0 0        0.66
-status  scene 0 1 0
+status  scene 0 1 0 past 2C6B92B0F090CA8A
 status  hints 955D7158A86EF9A9
 status  frame  0 0 400 219     0 0    0 0        1      wide
 status  frame  100 219 60 17   0 0    0 0        1      band
@@ -3352,9 +3482,10 @@ equip   frame  181 182 36 14.5 0 0    270 69.3   0.6
 equip   0 0 320 221            0 0    4 79.5     0.625  clear
 equip   0 221 320 19           0 0    4 221      0.7    clear
 # the camp menu's quests: the quest's title, client and task all across the top, the list under them
-# at the left, what it is about at the right
-quest   scene 0 0.8 0
+# at the left, what it is about at the right. over a painting, what comes past the grid
+quest   scene 0 0.8 0 past 2C6B92B0F090CA8A
 quest   hints 955D7158A86EF9A9
+quest   backdrop fill
 quest   frame  0 0 400 81      0 0    0 0        1      wide
 quest   frame  6 82 390 158    1 0    -5 85      0.55   narrow
 quest   0 0 320 221            0 0    5 85       0.61   clear narrow
@@ -3424,6 +3555,13 @@ load     frame  0 179 57 15.8   0 0    236 67.5   0.6
 load     frame  181 182 36 14.5 0 0    270 69.3   0.6
 load     0 0 320 221            0 0    4 79.5     0.625  clear
 load     0 221 320 19           0 0    4 221      0.7    clear
+# a slot with nothing saved in it, there and in the camp menu's saves: the top screen only says so,
+# in a bar over the middle, and so does the list, which stays where it is: nothing of it but the scene
+empty    scene 0 1 0
+empty    hints 955D7158A86EF9A9
+empty    backdrop fill
+empty    0 0 320 221            0 0    4 79.5     0.625  clear
+empty    0 221 320 19           0 0    4 221      0.7    clear
 # the title screen's Audio Settings: the volumes in the middle of the title, which is darkened and out
 # of focus behind them, their description and the buttons below
 sound   scene 0 0.5 4 painted 1
@@ -3517,6 +3655,8 @@ talk    over 45 163
 talk    frame 0 0 400 240      0 0    0 0        1      wide
 talk    speech 0 0 400 240     0 0    0 0        1      wide
 talk    0 42 320 124           0 1    0 -84      0.85   over rows plate
+# what is asked for and how many there are of it, above the bubble at the other side
+talk    148 0 172 24           1 1    -4 -66     0.8    over fit
 # the name entry as a new game begins: the name so far over the keyboard, the one it is for beside it
 naming  scene 110 1 0
 naming  backdrop fill
@@ -3579,6 +3719,11 @@ mod hud_layout_tests {
         let count = |shows| layouts.pieces(shows).len();
         assert_eq!((count(Shows::Map), count(Shows::Menu), count(Shows::Battle), count(Shows::Action)), (1, 1, 13, 8));
         assert_eq!((count(Shows::Target), count(Shows::Title), count(Shows::Load), count(Shows::LevelUp)), (10, 5, 16, 10));
+        assert_eq!((count(Shows::Ally), count(Shows::Empty)), (18, 2));
+        for shows in Shows::ALL {
+            let party = layouts.pieces(shows).iter().any(|piece| piece.src == [3.0, 2.0, 76.0, 37.0]);
+            assert_eq!(layouts.plan(shows, false, true, true, [0.0; 4]).glow.is_some(), party, "{}: no slivers of the frame around a card", shows.name());
+        }
         assert_eq!(layouts.lifts.get(&Shows::Title), Some(&vec![0x433DBBC0F17E0AF3]), "the title's text lifted");
         assert_eq!(layouts.plan(Shows::Title, false, true, true, [0.0; 4]).lift, vec![0x433DBBC0F17E0AF3]);
         assert!(layouts.plan(Shows::Title, false, true, false, [0.0; 4]).lift.is_empty(), "only while floating");
@@ -3603,7 +3748,7 @@ mod hud_layout_tests {
             let scene = layouts.scenes.contains_key(&shows);
             assert!(scene || layouts.pieces(shows).iter().all(|piece| piece.source == PieceSource::Bottom), "{} takes the top screen apart with no scene", shows.name());
         }
-        assert_eq!(count(Shows::Talk), 3);
+        assert_eq!(count(Shows::Talk), 4);
         assert_eq!(layouts.backdrops, vec![0x6C4E5237A71752C1]);
         assert_eq!(layouts.keys.get(&Shows::Battle), Some(&(0xBDBEBD, Some((148, 188)))), "the commands' grey bar, its rows only");
         assert!(layouts.pieces(Shows::Battle)[9].fit, "the skill list fitted to where it is");
@@ -3643,7 +3788,7 @@ const HUD_MODES: &str = "\
 # the first of these kinds marked shows: engage explain naming levelup whisper points results cathedral
 # title menu newskill raised battle shop talk place map (explain only without talk: a choice to make
 # goes before it); the other kinds are steps of these, and more marks
-# tell those apart (commands ready minimap titlemenu plain goods info); with none marked, the whole
+# tell those apart (commands ready minimap titlemenu plain goods quests info); with none marked, the whole
 # bottom screen shows. config\\hud_modes_log.txt records what ran when, and F12 writes a line there
 # to find a moment by.
 # the Cathedral of Shadows (opened from the camp menu): its draw routines
@@ -3681,6 +3826,9 @@ equip   caller 214A30
 # the camp menu's quests
 quest   caller 290CAC
 quest   caller 290CDC
+# the list of quests itself, which also opens where they are given and delivered (a tavern), with no
+# camp menu
+quests  caller 1A6CFC
 # the camp menu's Burroughs App list (it runs the quest list's code too)
 apps    caller 33171C
 # the Play Log, shown like the menu though it runs the quest list's code too
@@ -3708,6 +3856,9 @@ target  caller 2F159C
 target  caller 2F15BC
 target  caller 2F1DBC
 target  caller 2F1DD8
+# whom of the party something is for: places in the code drawing the party's cards for that
+ally    caller 25CFBC
+ally    caller 25D2D8
 # its commands all there, one of them lit up; before that they are still coming up
 ready   caller 2181D0
 # and a level up all there: LEVEL UP come to rest on the top screen
@@ -3725,6 +3876,8 @@ title   task 1E989C
 sound   task 2CAFD0
 load    task 18F560
 load    task 1CDDF8
+# a slot with nothing saved in it, on the top screen: there and in the camp menu's saves
+empty   caller 1ED9E0 top
 # a level up (after a battle's results): places in the code drawing its sprites
 levelup caller 3B7460
 levelup caller 3B7484
@@ -3744,6 +3897,8 @@ points  caller 3B6CF4
 raised  caller 1A38DC top
 newskill caller 187630
 newskill caller 188294
+# and with the cursor on the new skill itself
+newskill caller 187E3C
 # a demon teaching its skills to Flynn: places in the code drawing both their lists
 whisper caller 3B4C94
 whisper caller 3B5804
@@ -3753,6 +3908,10 @@ talk    caller 10A9F4
 explain caller 116AB0 top
 explain caller 116C4C top
 explain caller 116C74 top
+# and the list of what was found (Relics Found), over the foot of the field
+explain caller 2CA248 top
+explain caller 2CA480 top
+explain caller 2CA524 top
 # the field (exploring): its draw routines
 map     task 1E9414
 map     task 1B7E78
@@ -3794,10 +3953,13 @@ mod hud_mode_tests {
         assert_eq!(modes.sort(&[0x18B1A4, 0x1ADC98], &[0x1A | TOP], &[]), Shows::Demon, "its pages about a demon");
         assert_eq!(modes.sort(&[0x18B1A4, 0x1ADC98], &[0x1A | TOP], &[0x241050]), Shows::Fusing, "a fusion going on");
         assert_eq!(modes.sort(&[0x1B55F0], &[], &[0x25D65C, 0x2F159C]), Shows::Target, "choosing a target");
+        assert_eq!(modes.sort(&[0x1B55F0], &[], &[0x2181D0, 0x2602DC, 0x25CFBC, 0x25D2D8]), Shows::Ally, "choosing whom of the party to heal");
         assert_eq!(modes.sort(&[0x1B55F0], &[], &[0x2F159C]), Shows::Action, "the target marks without the command menu's");
         assert_eq!(modes.sort(&[0x2CA7A8, 0x1E989C], &[], &[0x2CA860]), Shows::Title, "the title menu");
         assert_eq!(modes.sort(&[0x2CA7A8, 0x1E989C], &[], &[]), Shows::Intro, "the title's intro, before its menu");
         assert_eq!(modes.sort(&[0x18B1A4], &[], &[0x290CAC]), Shows::Quest, "the camp menu's quests");
+        assert_eq!(modes.sort(&[], &[0x29, 0x29 | TOP], &[0x290CAC, 0x1A6CFC]), Shows::Quest, "a tavern's quests, to deliver what they ask for");
+        assert_eq!(modes.sort(&[], &[], &[0x290CAC]), Shows::Other, "some other list");
         assert_eq!(modes.sort(&[0x18B1A4], &[], &[0x290CAC, 0x33171C]), Shows::Apps, "the Burroughs App list");
         assert_eq!(modes.sort(&[0x18B1A4], &[], &[0x290CAC, 0x194A7C]), Shows::Menu, "the Play Log");
         assert_eq!(modes.sort(&[0x18B1A4], &[], &[0x1AE4C4]), Shows::Equip, "the camp menu's equipment to choose from");
@@ -3807,6 +3969,9 @@ mod hud_mode_tests {
         assert_eq!(modes.sort(&[0x107CCC], &[0x2B], &[0x10A9F4]), Shows::Talk, "a choice at the shop, its list sliding out");
         assert_eq!(modes.sort(&[0x107CCC], &[0x11], &[0x22AFF0]), Shows::Place, "choosing where to go in a town");
         assert_eq!(modes.sort(&[0x2CA7A8, 0x18F560], &[], &[]), Shows::Load, "the title's Load list");
+        assert_eq!(modes.sort(&[0x2CA7A8, 0x18F560], &[], &[0x214A30, 0x1ED9E0 | TOP]), Shows::Empty, "an empty slot of it");
+        assert_eq!(modes.sort(&[0x18B1A4, 0x18F560], &[], &[0x214A30]), Shows::Equip, "the camp menu's saves");
+        assert_eq!(modes.sort(&[0x18B1A4, 0x18F560], &[], &[0x214A30, 0x1ED9E0 | TOP]), Shows::Empty, "an empty slot of those");
         assert_eq!(modes.sort(&[0x2CA7A8, 0x18F560], &[], &[0x116BDC | TOP]), Shows::Load, "and with a message on it");
         assert_eq!(modes.sort(&[0x2CA7A8, 0x2CAFD0], &[], &[0x2CA860]), Shows::Sound, "the title's Audio Settings");
         assert_eq!(modes.sort(&[0x1B55F0, 0x18F560], &[0x28], &[0x3B7460, 0x1A3A18 | TOP]), Shows::LevelUp, "a level up, over the results");
@@ -3824,6 +3989,7 @@ mod hud_mode_tests {
         assert_eq!(modes.sort(&[0x107CCC], &[], &[0x3B4C94, 0x187630]), Shows::Whisper, "a demon teaching its own to Flynn");
         assert_eq!(modes.sort(&[0x107CCC], &[], &[0x39750C]), Shows::Naming, "the name entry");
         assert_eq!(modes.sort(&[0x107CCC, 0x2ED5D0], &[], &[]), Shows::Engage, "the Gauntlet asking to be touched");
+        assert_eq!(modes.sort(&[0x1E9414, 0x1D9198], &[], &[0x232070, 0x2CA248 | TOP]), Shows::Explain, "relics found, no map over them");
         assert_eq!(modes.sort(&[0x18B1A4], &[], &[0x116BDC | TOP]), Shows::Menu, "a message in the camp menu");
         assert_eq!(modes.sort(&[0x18B1A4, 0x18F560], &[], &[]), Shows::Menu, "the camp menu, with the same list's routines");
         assert_eq!(modes.sort(&[0x2F159C], &[], &[0x2F159C]), Shows::Other, "the target mark alone is no battle");

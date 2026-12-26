@@ -3537,6 +3537,10 @@ fn rasterize<M: GpuMemory>(registers: &[u32], memory: &mut M, resources: &mut Re
             return Some(0);
         }
     }
+    // [MIKADO] HUD: the frame around a card the pieces cut up
+    if (floating || bare) && crate::hud::is_glow(first_texture, drawn_below) {
+        return Some(0);
+    }
     // [MIKADO] HUD: the row of buttons as plain hints, its boxes left out
     let hint = if floating || bare { crate::hud::hint(first_texture, drawn_below) } else { None };
     if hint == Some(crate::hud::Hint::Box) {

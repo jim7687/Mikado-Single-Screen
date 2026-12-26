@@ -52,6 +52,31 @@ Four things found wrong while playing. Originals of every file touched, and the 
   a battle with the demon sheet on the top screen and no list yet, the page is opening: that is `raised`, nothing of
   the bottom screen. Its first picture flashed up in the party's places before.
 - **Explanations** (`explain`, callers 116AB0, 116C4C and 116C74 on the top screen): nothing over them.
+- **Battle's list** shows six rows at most, then scrolls; the sixth ends at row 141, the chosen command's button starts at
+  142, so the pieces meet there.
+- **A new skill** (`newskill`): 188294 is the cursor in the skills known, 187E3C the cursor on the new one.
+- **Quests where they are given** (a tavern, no camp menu): the mark `quests` (caller 1A6CFC, the list itself) lays them
+  out as `quest`. 290CAC and 290CDC alone are buttons other lists have too.
+- **What a quest asks for**, over a choice (`talk`): a box above the answers' panel. Only what lies from row 36 on is an
+  answer (`is_word`), the box is a fitted piece of its own above the bubble.
+- **Choosing an ally** (`ally`): `glow` also leaves out the plain 79x126 line around whoever acts (`is_glow`, no
+  texture). Up and down (d-pad and circle pad) go to the game as left and right there (`Upright` in zakuro's lib.rs), only
+  on the single screen, not with the whole bottom screen (F7); a direction held across the change counts for neither.
+- **The battle list and the commands** share rows 133 to 142: the sixth row reaches there, the chosen command swells up
+  into it. `fitted_beside`/`under_a_list` (backend/mod.rs) give them to the list only when it goes on into them.
+- **A battle's party stands in a row along the foot** (since 2026-12-26, the user's choice), under the demons' feet, so it
+  covers none of them; commands, description and list lie above it, and `target`'s description goes under the skill's bar on
+  top, clear of the enemy's name. `Upright` only turns up/down while a layout has `ally`'s cards one under the other
+  (`stacked`). The cards are 41 pixels higher while a demon is talked to, and so are the glow's sides (`is_glow`).
+  `parley` keeps its column: the speech bubble has the foot. The column's files: `backup/play5`.
+- **Relics found** (callers 2CA248, 2CA480, 2CA524 on the top screen) are `explain` too: no minimap over the list.
+- **An empty slot** (`empty`, caller 1ED9E0 on the top screen): load and save with no hero to show, only the list and its bars.
+- **Choosing an ally** (`ally`, callers 25CFBC, 25D2D8): the green light on the card is drawn after the commands' bar, so
+  the cards are shown twice, `under` and `over`; `over 148 188 light` lets what only adds light shine on the card.
+- **The pulsing frame** around the chosen card is left out by `<kind> glow <texture>` (told by its size too: an enemy's
+  marker uses the same texture).
+- **Pages over a painting** (quest, skills, status in a town, no 3D): `scene ... past <texture>` starts the page after
+  the menu grid. Over 3D it changes nothing.
 - **Checked** without a window: every step of these screens, the changes between them picture by picture, and 79 other
   saved screens against the program before (the same, but for the shops' left edge). `cmp.sh`/`cmp2.sh` do that.
   **Not seen**, for lack of a state: Burroughs's bubble at the very first level up, a choice beside a big portrait, and
