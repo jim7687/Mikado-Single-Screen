@@ -97,6 +97,8 @@ other   hints 955D7158A86EF9A9
 # it (one under the other, up and down choose an ally instead of left and right). the game draws its menus over the portraits, from a grey bar the commands
 # lie on (left out, the buttons floating by themselves; only its rows: the description box's stripes
 # have the same grey), so the party is what is drawn under that and the menus what is drawn over it
+# who fights along with the party (Jonathan, Walter) has a small bar of their own above the row, which
+# the game draws under the cards, from row 172 on, or from 131 on while there are commands
 action  3 2 76 37       0.5 1  -155.0 -1    0.85   under
 action  82 2 76 37      0.5 1  -60.6 -1     0.85   under
 action  161 2 76 37     0.5 1  33.8 -1      0.85   under
@@ -105,6 +107,7 @@ action  3 39 77 92      0.5 1  -109.1 -1    0.342  under
 action  82 39 77 92     0.5 1  -14.7 -1     0.342  under
 action  161 39 77 92    0.5 1  79.8 -1      0.342  under
 action  240 39 77 92    0.5 1  174.2 -1     0.342  under
+action  54 172 212 16       0.5 1  -121.6 -56        0.62   under
 action  key BDBEBD 148 188
 action  over 148 188
 action  glow 0C217706F1577E5A
@@ -118,6 +121,7 @@ opening 3 39 77 92      0.5 1  -109.1 -1    0.342  under
 opening 82 39 77 92     0.5 1  -14.7 -1     0.342  under
 opening 161 39 77 92    0.5 1  79.8 -1      0.342  under
 opening 240 39 77 92    0.5 1  174.2 -1     0.342  under
+opening 54 131 212 16       0.5 1  -121.6 -56        0.62   under
 opening 0 133 320 55    1 1    -4 -38       0.45   over
 opening 0 39 320 103    1 1    -4 -67       0.8    over fit
 opening key BDBEBD 148 188
@@ -133,6 +137,7 @@ battle  3 39 77 92      0.5 1  -109.1 -1    0.342  under
 battle  82 39 77 92     0.5 1  -14.7 -1     0.342  under
 battle  161 39 77 92    0.5 1  79.8 -1      0.342  under
 battle  240 39 77 92    0.5 1  174.2 -1     0.342  under
+battle  54 131 212 16       0.5 1  -121.6 -56        0.62   under
 battle  0 133 320 55    1 1    -4 -38       0.45   over
 battle  0 39 320 103    1 1    -4 -67       0.8    over fit
 battle  4 189 312 33    1 1    -150 -38     0.5
@@ -152,6 +157,7 @@ target  3 39 77 92      0.5 1  -109.1 -1    0.342  under
 target  82 39 77 92     0.5 1  -14.7 -1     0.342  under
 target  161 39 77 92    0.5 1  79.8 -1      0.342  under
 target  240 39 77 92    0.5 1  174.2 -1     0.342  under
+target  54 131 212 16       0.5 1  -121.6 -56        0.62   under
 target  30 29 260 20    0.5 0   0 4      0.94   over
 target  4 189 312 33    0.5 0  0 26         0.5
 target  key BDBEBD 148 188
@@ -167,6 +173,7 @@ ally    3 39 77 92      0.5 1  -109.1 -1    0.342  under
 ally    82 39 77 92     0.5 1  -14.7 -1     0.342  under
 ally    161 39 77 92    0.5 1  79.8 -1      0.342  under
 ally    240 39 77 92    0.5 1  174.2 -1     0.342  under
+ally    54 131 212 16       0.5 1  -121.6 -56        0.62   under
 ally    3 2 76 37       0.5 1  -155.0 -1    0.85   over
 ally    82 2 76 37      0.5 1  -60.6 -1     0.85   over
 ally    161 2 76 37     0.5 1  33.8 -1      0.85   over
@@ -190,6 +197,7 @@ parley  3 39 77 92             0 0    74 24      0.362  under
 parley  82 39 77 92            0 0    74 58      0.362  under
 parley  161 39 77 92           0 0    74 92      0.362  under
 parley  240 39 77 92           0 0    74 126     0.362  under
+parley  54 172 212 16           0 0    4 10       0.6    under
 parley  over 45 163
 parley  glow 0C217706F1577E5A
 parley  0 42 320 124           1 1    0 -84      0.75   over rows plate

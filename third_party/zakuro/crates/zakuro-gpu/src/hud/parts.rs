@@ -131,7 +131,8 @@ struct Taking {
     part: Part,
     /// some of the scene's 3D came.
     solid: bool,
-    /// a draw from the texture a page comes past did, see Wants.
+    /// a draw from the texture a page comes past did, see Wants, or the
+    /// painting a page with art lies on.
     ground: bool,
     /// where the painting a scene without 3D starts with begins, or one built
     /// in 3D, across the screen as the game has it, and how high the band over
@@ -212,6 +213,12 @@ impl Taking {
             if !self.ground || texture == past || texture == 0 && size().is_none_or(|[across, ..]| across >= GLOW) {
                 return Some((Part::Scene, false));
             }
+        }
+        // a page with art over a battle whose place is only a painting (some
+        // bosses'), as big as the screen: that is the scene
+        if begins && art && past == 0 && painted == 0 && !self.solid && texture != 0 && size().is_some_and(|[across, up, ..]| across >= ACROSS && up >= 240.0) {
+            self.ground = true;
+            return Some((Part::Scene, false));
         }
         let grounded = self.solid || self.ground;
         let message = texture == 0 && (grounded || painted != 0) && size().is_some_and(is_message);
@@ -465,6 +472,9 @@ mod tests {
         // sliding out, the art gone first: the numbers are still no frame
         let draws = [(false, 5, SMALL), (true, 0, (444.0, 186.0)), (true, 3, BAND), (true, 3, SMALL), (true, 3, BAND)];
         assert_eq!(parts(&mut taking, &draws), [part(Part::Scene), Some((Part::Frame, true)), part(Part::Frame), part(Part::Text), part(Part::Text)]);
+        // over a battle in front of a painting, with no 3D at all
+        let draws = [(true, 9, (491.0, 524.0)), (true, 0, (444.0, 186.0)), (true, 3, BAND), (true, 3, SMALL), (true, 7, BIG), (true, 8, SMALL)];
+        assert_eq!(parts(&mut taking, &draws), [part(Part::Scene), Some((Part::Frame, true)), part(Part::Frame), part(Part::Text), part(Part::Art), part(Part::Text)]);
         // over a battle: its glow first, and its icons put away
         let draws = [(false, 5, SMALL), (true, 7, (406.0, 246.0)), (true, 2, AWAY), (true, 0, (444.0, 186.0)), (true, 3, BAND), (true, 7, BIG), (true, 3, AWAY), (true, 3, SMALL)];
         assert_eq!(parts(&mut taking, &draws), [part(Part::Scene), part(Part::Scene), None, Some((Part::Frame, true)), part(Part::Frame), part(Part::Art), None, part(Part::Text)]);

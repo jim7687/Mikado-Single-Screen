@@ -3298,6 +3298,8 @@ other   hints 955D7158A86EF9A9
 # it (one under the other, up and down choose an ally instead of left and right). the game draws its menus over the portraits, from a grey bar the commands
 # lie on (left out, the buttons floating by themselves; only its rows: the description box's stripes
 # have the same grey), so the party is what is drawn under that and the menus what is drawn over it
+# who fights along with the party (Jonathan, Walter) has a small bar of their own above the row, which
+# the game draws under the cards, from row 172 on, or from 131 on while there are commands
 action  3 2 76 37       0.5 1  -155.0 -1    0.85   under
 action  82 2 76 37      0.5 1  -60.6 -1     0.85   under
 action  161 2 76 37     0.5 1  33.8 -1      0.85   under
@@ -3306,6 +3308,7 @@ action  3 39 77 92      0.5 1  -109.1 -1    0.342  under
 action  82 39 77 92     0.5 1  -14.7 -1     0.342  under
 action  161 39 77 92    0.5 1  79.8 -1      0.342  under
 action  240 39 77 92    0.5 1  174.2 -1     0.342  under
+action  54 172 212 16       0.5 1  -121.6 -56        0.62   under
 action  key BDBEBD 148 188
 action  over 148 188
 action  glow 0C217706F1577E5A
@@ -3319,6 +3322,7 @@ opening 3 39 77 92      0.5 1  -109.1 -1    0.342  under
 opening 82 39 77 92     0.5 1  -14.7 -1     0.342  under
 opening 161 39 77 92    0.5 1  79.8 -1      0.342  under
 opening 240 39 77 92    0.5 1  174.2 -1     0.342  under
+opening 54 131 212 16       0.5 1  -121.6 -56        0.62   under
 opening 0 133 320 55    1 1    -4 -38       0.45   over
 opening 0 39 320 103    1 1    -4 -67       0.8    over fit
 opening key BDBEBD 148 188
@@ -3334,6 +3338,7 @@ battle  3 39 77 92      0.5 1  -109.1 -1    0.342  under
 battle  82 39 77 92     0.5 1  -14.7 -1     0.342  under
 battle  161 39 77 92    0.5 1  79.8 -1      0.342  under
 battle  240 39 77 92    0.5 1  174.2 -1     0.342  under
+battle  54 131 212 16       0.5 1  -121.6 -56        0.62   under
 battle  0 133 320 55    1 1    -4 -38       0.45   over
 battle  0 39 320 103    1 1    -4 -67       0.8    over fit
 battle  4 189 312 33    1 1    -150 -38     0.5
@@ -3353,6 +3358,7 @@ target  3 39 77 92      0.5 1  -109.1 -1    0.342  under
 target  82 39 77 92     0.5 1  -14.7 -1     0.342  under
 target  161 39 77 92    0.5 1  79.8 -1      0.342  under
 target  240 39 77 92    0.5 1  174.2 -1     0.342  under
+target  54 131 212 16       0.5 1  -121.6 -56        0.62   under
 target  30 29 260 20    0.5 0   0 4      0.94   over
 target  4 189 312 33    0.5 0  0 26         0.5
 target  key BDBEBD 148 188
@@ -3368,6 +3374,7 @@ ally    3 39 77 92      0.5 1  -109.1 -1    0.342  under
 ally    82 39 77 92     0.5 1  -14.7 -1     0.342  under
 ally    161 39 77 92    0.5 1  79.8 -1      0.342  under
 ally    240 39 77 92    0.5 1  174.2 -1     0.342  under
+ally    54 131 212 16       0.5 1  -121.6 -56        0.62   under
 ally    3 2 76 37       0.5 1  -155.0 -1    0.85   over
 ally    82 2 76 37      0.5 1  -60.6 -1     0.85   over
 ally    161 2 76 37     0.5 1  33.8 -1      0.85   over
@@ -3391,6 +3398,7 @@ parley  3 39 77 92             0 0    74 24      0.362  under
 parley  82 39 77 92            0 0    74 58      0.362  under
 parley  161 39 77 92           0 0    74 92      0.362  under
 parley  240 39 77 92           0 0    74 126     0.362  under
+parley  54 172 212 16           0 0    4 10       0.6    under
 parley  over 45 163
 parley  glow 0C217706F1577E5A
 parley  0 42 320 124           1 1    0 -84      0.75   over rows plate
@@ -3717,9 +3725,9 @@ mod hud_layout_tests {
     fn the_layouts_written_read_back() {
         let layouts = HudLayouts::parse(HUD_LAYOUTS);
         let count = |shows| layouts.pieces(shows).len();
-        assert_eq!((count(Shows::Map), count(Shows::Menu), count(Shows::Battle), count(Shows::Action)), (1, 1, 13, 8));
-        assert_eq!((count(Shows::Target), count(Shows::Title), count(Shows::Load), count(Shows::LevelUp)), (10, 5, 16, 10));
-        assert_eq!((count(Shows::Ally), count(Shows::Empty)), (18, 2));
+        assert_eq!((count(Shows::Map), count(Shows::Menu), count(Shows::Battle), count(Shows::Action)), (1, 1, 14, 9));
+        assert_eq!((count(Shows::Target), count(Shows::Title), count(Shows::Load), count(Shows::LevelUp)), (11, 5, 16, 10));
+        assert_eq!((count(Shows::Ally), count(Shows::Empty)), (19, 2));
         for shows in Shows::ALL {
             let party = layouts.pieces(shows).iter().any(|piece| piece.src == [3.0, 2.0, 76.0, 37.0]);
             assert_eq!(layouts.plan(shows, false, true, true, [0.0; 4]).glow.is_some(), party, "{}: no slivers of the frame around a card", shows.name());
@@ -3728,7 +3736,7 @@ mod hud_layout_tests {
         assert_eq!(layouts.plan(Shows::Title, false, true, true, [0.0; 4]).lift, vec![0x433DBBC0F17E0AF3]);
         assert!(layouts.plan(Shows::Title, false, true, false, [0.0; 4]).lift.is_empty(), "only while floating");
         assert_eq!(layouts.pieces(Shows::Menu)[0].src, [0.0, 0.0, 320.0, 240.0]);
-        assert_eq!(layouts.pieces(Shows::Battle)[8].align, [1.0, 1.0], "the commands at the bottom right");
+        assert_eq!(layouts.pieces(Shows::Battle)[9].align, [1.0, 1.0], "the commands at the bottom right");
         assert_eq!(count(Shows::Other), 1, "a screen no rule knows floats in the middle");
         assert_eq!(layouts.pieces(Shows::Other)[0].src, [0.0, 0.0, 320.0, 240.0]);
         assert!(layouts.pieces(Shows::Other)[0].plate, "on a plate");
@@ -3751,10 +3759,10 @@ mod hud_layout_tests {
         assert_eq!(count(Shows::Talk), 4);
         assert_eq!(layouts.backdrops, vec![0x6C4E5237A71752C1]);
         assert_eq!(layouts.keys.get(&Shows::Battle), Some(&(0xBDBEBD, Some((148, 188)))), "the commands' grey bar, its rows only");
-        assert!(layouts.pieces(Shows::Battle)[9].fit, "the skill list fitted to where it is");
+        assert!(layouts.pieces(Shows::Battle)[10].fit, "the skill list fitted to where it is");
         assert_eq!(layouts.splits.get(&Shows::Battle), Some(&zakuro_gpu::hud::Split::Bar(148, 188)), "the menus apart, from their grey bar on");
         let layers: Vec<u8> = layouts.pieces(Shows::Battle).iter().map(|piece| piece.layer).collect();
-        assert_eq!(layers, [1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 0, 0, 0], "the party under the split, the commands and the skill list over it");
+        assert_eq!(layers, [1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 0, 0, 0], "the party under the split, the commands and the skill list over it");
         assert_eq!(layouts.speech, 0xDD2EB446ED1BD22F);
         assert_eq!(layouts.solid, vec![Shows::Apps], "every kind floats but the Burroughs App list");
     }
@@ -3865,6 +3873,9 @@ ready   caller 2181D0
 ready   caller 1A3A18 top
 # a battle stopped for something said (a demon talked over): the message's draw routine
 parley  task 1F417C
+# or a boss says something by itself: the place in the code drawing the speech bubble (its sheet
+# also has the bar with an attack's name)
+parley  caller 1B7494 top
 # a battle's table of who is under what effect, on the top screen
 effects caller 33CA4C top
 # the game's own line of news along the foot of the top screen, which what lies there makes room for
@@ -3899,6 +3910,8 @@ newskill caller 187630
 newskill caller 188294
 # and with the cursor on the new skill itself
 newskill caller 187E3C
+# the same list for a demon that changes one of its skills
+newskill caller 1870C4
 # a demon teaching its skills to Flynn: places in the code drawing both their lists
 whisper caller 3B4C94
 whisper caller 3B5804
@@ -3949,6 +3962,8 @@ mod hud_mode_tests {
         assert_eq!(modes.sort(&[0x1B55F0, 0x1F417C], &[], &[0x2181D0]), Shows::Parley, "a demon talked over");
         assert_eq!(modes.sort(&[0x1B55F0], &[], &[0x2181D0, 0x33CA4C | TOP]), Shows::Effects, "who is under what effect");
         assert_eq!(modes.sort(&[0x1B55F0], &[], &[0x11AEE4]), Shows::Action, "attacks playing");
+        assert_eq!(modes.sort(&[0x1B55F0], &[0xE | TOP], &[0x1B7494 | TOP]), Shows::Parley, "a boss talking");
+        assert_eq!(modes.sort(&[0x1B55F0], &[0xE | TOP], &[0x11A738 | TOP]), Shows::Action, "an attack's name");
         assert_eq!(modes.sort(&[0x18B1A4, 0x1ADC98], &[], &[]), Shows::Cathedral, "the Cathedral, from the camp menu");
         assert_eq!(modes.sort(&[0x18B1A4, 0x1ADC98], &[0x1A | TOP], &[]), Shows::Demon, "its pages about a demon");
         assert_eq!(modes.sort(&[0x18B1A4, 0x1ADC98], &[0x1A | TOP], &[0x241050]), Shows::Fusing, "a fusion going on");

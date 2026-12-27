@@ -454,10 +454,21 @@ fn is_word(texture: u64, [_, y, width, height]: [f32; 4]) -> bool {
     texture != 0 && width > 0.0 && (1.0..=16.0).contains(&height) && (36.0..218.0).contains(&y)
 }
 
-/// whether it is one whose white panel is left out: it turns light. place is
-/// as for split_at.
+/// whether a draw under the split is a letter of the name on the bar of whom
+/// fights along with the party in a battle: the bar comes under the cards, 16
+/// high, from 131 on while there are commands and 172 without them, its name
+/// 11 high between a portrait and the HP.
+fn is_helper(texture: u64, [x, y, width, height]: [f32; 4]) -> bool {
+    texture != 0 && width <= 13.0 && (10.5..=11.5).contains(&height) && (88.0..195.0).contains(&x) && (131.0..176.0).contains(&y)
+}
+
+/// whether it is one whose white panel is left out, or the name of a battle's
+/// helper, see through as its bar is: it turns light. place is as for split_at.
 pub(crate) fn lifts_word(texture: u64, place: impl FnOnce() -> Option<[f32; 4]>) -> bool {
     use std::sync::atomic::Ordering::Relaxed;
+    if texture != 0 && !SPLIT_DONE.load(Relaxed) && GLOW.load(Relaxed) != 0 {
+        return place().is_some_and(|place| is_helper(texture, place));
+    }
     texture != 0 && CHOICE_BARE.load(Relaxed) && SPLIT_DONE.load(Relaxed) && place().is_some_and(|place| is_word(texture, place))
 }
 
@@ -574,7 +585,9 @@ pub fn set_glow(texture: Option<u64>) {
 /// wide and 108 high. the texture holds the rest of a battle's menus too. or a
 /// side of the plain line around the card of whoever acts while an ally is
 /// chosen, 79 wide and 126 high between its top and foot, 2 thick. the cards
-/// are 41 pixels higher while a demon is talked to, and grow to that.
+/// are 41 pixels higher while a demon is talked to, and grow to that. or the
+/// faint shade over all but the foot of the screen, 222 high, under a choice
+/// to make then: the bar of whom fights along would show it with nobody there.
 pub(crate) fn is_glow(texture: u64, place: impl FnOnce() -> Option<[f32; 4]>) -> bool {
     let frame = GLOW.load(std::sync::atomic::Ordering::Relaxed);
     if frame == 0 || texture != 0 && texture != frame {
@@ -584,7 +597,7 @@ pub(crate) fn is_glow(texture: u64, place: impl FnOnce() -> Option<[f32; 4]>) ->
     const GROWS: f32 = 41.0;
     let ([wide, thick], [thin, high], off) = if texture == 0 { ([79.0, 2.0], [2.0, 126.0], 0.5) } else { ([89.0, 16.0], [7.0, 108.0], 1.01) };
     let near = |size: f32, side: f32| (size - side).abs() < off;
-    place().is_some_and(|[_, _, width, height]| near(width, wide) && near(height, thick) || near(width, thin) && height > high - off && height < high + GROWS + off)
+    place().is_some_and(|[_, _, width, height]| texture == 0 && width >= 319.0 && near(height, 222.0) || near(width, wide) && near(height, thick) || near(width, thin) && height > high - off && height < high + GROWS + off)
 }
 
 /// what a draw is in the row of buttons: a box, left out, or a label, turned
@@ -1120,8 +1133,14 @@ mod tests {
         let (sides, others) = ([[76.0, -4.0, 89.0, 16.0], [76.0, 120.0, 89.0, 16.0], [76.0, 12.0, 7.0, 108.0], [158.0, 12.0, 7.0, 108.0]], [[84.0, 42.0, 22.0, 12.0], [118.0, 92.0, 32.0, 16.0], [81.0, 142.0, 46.0, 46.0]]);
         assert!(!is_glow(7, || panic!("not asked for")));
         set_glow(Some(7));
+        // Jonathan's first letter, with commands and without, then a card's
+        // level and a line of what a skill does
+        let words = [[93.0, 133.0, 5.0, 11.0], [93.0, 174.0, 5.0, 11.0], [104.0, 159.0, 7.0, 12.0], [93.0, 191.0, 7.0, 15.0]];
+        assert_eq!(words.map(|word| lifts_word(5, || Some(word))), [true, true, false, false]);
         assert!(sides.iter().all(|&side| is_glow(7, || Some(side))));
         assert!(!others.iter().any(|&other| is_glow(7, || Some(other))));
+        // the shade under a choice, not the choice's panel
+        assert!(is_glow(0, || Some([0.0, 0.0, 320.0, 222.0])) && !is_glow(0, || Some([0.0, 45.0, 320.0, 118.0])));
         assert!(!is_glow(8, || Some(sides[0])) && !is_glow(0, || Some(sides[0])) && !is_glow(7, || None));
         // the sides of a card while a demon is talked to, and on the way there
         assert!([149.0, 130.0].iter().all(|&height| is_glow(7, || Some([-3.0, 12.0, 7.0, height]))) && !is_glow(7, || Some([-3.0, 12.0, 7.0, 170.0])));

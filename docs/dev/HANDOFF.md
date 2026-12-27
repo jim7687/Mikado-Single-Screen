@@ -75,7 +75,7 @@ Four things found wrong while playing. Originals of every file touched, and the 
 - **Explanations** (`explain`, callers 116AB0, 116C4C and 116C74 on the top screen): nothing over them.
 - **Battle's list** shows six rows at most, then scrolls; the sixth ends at row 141, the chosen command's button starts at
   142, so the pieces meet there.
-- **A new skill** (`newskill`): 188294 is the cursor in the skills known, 187E3C the cursor on the new one.
+- **A new skill** (`newskill`): 188294 is the cursor in the skills known, 187E3C the cursor on the new one, 1870C4 the list itself, also when a demon changes a skill of its own (Changed Skill).
 - **Quests where they are given** (a tavern, no camp menu): the mark `quests` (caller 1A6CFC, the list itself) lays them
   out as `quest`. 290CAC and 290CDC alone are buttons other lists have too.
 - **What a quest asks for**, over a choice (`talk`): a box above the answers' panel. Only what lies from row 36 on is an
@@ -85,6 +85,13 @@ Four things found wrong while playing. Originals of every file touched, and the 
   on the single screen, not with the whole bottom screen (F7); a direction held across the change counts for neither.
 - **The battle list and the commands** share rows 133 to 142: the sixth row reaches there, the chosen command swells up
   into it. `fitted_beside`/`under_a_list` (backend/mod.rs) give them to the list only when it goes on into them.
+- **Some bosses' places are a flat painting, no 3D** (Alraune's): a page with art then takes a texture drawn all over the
+  screen before anything else as its scene (`told` in hud/parts.rs), else the level up page isn't taken apart.
+- **A boss talking in a battle** (Alraune) is `parley` by the bubble's own caller 1B7494 (top). Not by sheet E: the bar with
+  an attack's name is drawn from it too.
+- **Who fights along with the party** (Jonathan, Walter) has a bar of their own, 212x16 at x 54 of the bottom screen: row
+  172 while attacks play and while a demon is talked to, row 131 (half see-through) with commands up. A piece of each
+  battle layout; its near-black name turns light (`is_helper` in hud.rs). Seen with Jonathan at 0 HP only.
 - **A battle's party stands in a row along the foot** (since 2026-12-26, the user's choice), under the demons' feet, so it
   covers none of them; commands, description and list lie above it, and `target`'s description goes under the skill's bar on
   top, clear of the enemy's name. `Upright` only turns up/down while a layout has `ally`'s cards one under the other
